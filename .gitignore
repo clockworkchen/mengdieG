@@ -1,0 +1,15 @@
+/build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+*.ipa
+*.xcarchive/
+*.dSYM/
+*.p12
+*.p8
+*.mobileprovision
+.env
+.env.*
+/Pods/.write_test
+/Pods/OpenInstallSDK/beijing 2021-06-06 12-40-04/

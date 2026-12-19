@@ -1,0 +1,155 @@
+PODS:
+  - AFNetworking (4.0.1):
+    - AFNetworking/NSURLSession (= 4.0.1)
+    - AFNetworking/Reachability (= 4.0.1)
+    - AFNetworking/Security (= 4.0.1)
+    - AFNetworking/Serialization (= 4.0.1)
+    - AFNetworking/UIKit (= 4.0.1)
+  - AFNetworking/NSURLSession (4.0.1):
+    - AFNetworking/Reachability
+    - AFNetworking/Security
+    - AFNetworking/Serialization
+  - AFNetworking/Reachability (4.0.1)
+  - AFNetworking/Security (4.0.1)
+  - AFNetworking/Serialization (4.0.1)
+  - AFNetworking/UIKit (4.0.1):
+    - AFNetworking/NSURLSession
+  - CocoaAsyncSocket (7.4.1)
+  - CocoaLumberjack (3.4.2):
+    - CocoaLumberjack/Default (= 3.4.2)
+    - CocoaLumberjack/Extensions (= 3.4.2)
+  - CocoaLumberjack/Default (3.4.2)
+  - CocoaLumberjack/Extensions (3.4.2):
+    - CocoaLumberjack/Default
+  - FLAnimatedImage (1.0.12)
+  - GPUImage (0.1.7)
+  - ISVImageScrollView (0.1.2)
+  - JCore (2.1.1)
+  - JPush (3.2.1):
+    - JCore (< 3.0.0, >= 2.0.0)
+  - Masonry (1.1.0)
+  - MJExtension (3.0.13)
+  - MJRefresh (3.4.1)
+  - MMLayout (0.2.0)
+  - PGPickerView (1.3.8)
+  - Protobuf (3.11.2)
+  - QCloudCore (5.5.8)
+  - QCloudCOSXML (5.5.8):
+    - QCloudCore (= 5.5.8)
+    - QCloudCOSXML/Transfer (= 5.5.8)
+  - QCloudCOSXML/Transfer (5.5.8):
+    - QCloudCore (= 5.5.8)
+  - ReactiveObjC (3.1.1)
+  - SDCycleScrollView (1.80):
+    - SDWebImage (>= 5.0.0)
+  - SDWebImage (5.0.0):
+    - SDWebImage/Core (= 5.0.0)
+  - SDWebImage/Core (5.0.0)
+  - SPPageMenu (3.5.0)
+  - SSZipArchive (2.2.2)
+  - SVGAPlayer (2.5.2):
+    - SVGAPlayer/Core (= 2.5.2)
+    - SVGAPlayer/ProtoFiles (= 2.5.2)
+  - SVGAPlayer/Core (2.5.2):
+    - SSZipArchive (>= 1.8.1)
+    - SVGAPlayer/ProtoFiles
+  - SVGAPlayer/ProtoFiles (2.5.2):
+    - Protobuf (~> 3.4)
+  - SVProgressHUD (2.2.5)
+  - SYFavoriteButton (1.1)
+  - Toast (4.0.0)
+  - TXIMSDK_iOS (4.6.54)
+  - TXIMSDK_TUIKit_iOS (4.6.54):
+    - ISVImageScrollView
+    - MMLayout
+    - ReactiveObjC
+    - SDWebImage
+    - Toast
+    - TXIMSDK_iOS
+  - WechatOpenSDK (1.8.7.1)
+
+DEPENDENCIES:
+  - AFNetworking (~> 4.0.1)
+  - CocoaAsyncSocket (= 7.4.1)
+  - CocoaLumberjack
+  - FLAnimatedImage (~> 1.0)
+  - GPUImage
+  - JPush
+  - Masonry
+  - MJExtension (= 3.0.13)
+  - MJRefresh (~> 3.4.1)
+  - PGPickerView
+  - QCloudCOSXML
+  - SDCycleScrollView (~> 1.80)
+  - SDWebImage (= 5.0.0)
+  - SPPageMenu
+  - SVGAPlayer (~> 2.5.2)
+  - SVProgressHUD
+  - SYFavoriteButton
+  - TXIMSDK_TUIKit_iOS (~> 4.6.54)
+  - WechatOpenSDK (~> 1.8.7.1)
+
+SPEC REPOS:
+  https://github.com/CocoaPods/Specs.git:
+    - AFNetworking
+    - CocoaAsyncSocket
+    - CocoaLumberjack
+    - FLAnimatedImage
+    - GPUImage
+    - ISVImageScrollView
+    - JCore
+    - JPush
+    - Masonry
+    - MJExtension
+    - MJRefresh
+    - MMLayout
+    - PGPickerView
+    - Protobuf
+    - QCloudCore
+    - QCloudCOSXML
+    - ReactiveObjC
+    - SDCycleScrollView
+    - SDWebImage
+    - SPPageMenu
+    - SSZipArchive
+    - SVGAPlayer
+    - SVProgressHUD
+    - SYFavoriteButton
+    - Toast
+    - TXIMSDK_iOS
+    - TXIMSDK_TUIKit_iOS
+    - WechatOpenSDK
+
+SPEC CHECKSUMS:
+  AFNetworking: 7864c38297c79aaca1500c33288e429c3451fdce
+  CocoaAsyncSocket: 7cbf214b27f8e7f7574db6a3fd96352ffaed433d
+  CocoaLumberjack: db7cc9e464771f12054c22ff6947c5a58d43a0fd
+  FLAnimatedImage: 4a0b56255d9b05f18b6dd7ee06871be5d3b89e31
+  GPUImage: 733a5f0fab92df9de1c37ba9df520a833ccb406d
+  ISVImageScrollView: ba511d12a1661b40feb8921309c0854bf93ec749
+  JCore: 4072327557f0b83cc22dd4041f2f839740c0077b
+  JPush: a1ff8b8ec53fa3419b414946e4db4efa313baeae
+  Masonry: 678fab65091a9290e40e2832a55e7ab731aad201
+  MJExtension: 5932755f451458eefa24239358817f8d291240c7
+  MJRefresh: 3153c59a363159092c08b2177ec3a7d09f90bfaf
+  MMLayout: 3fb59d58eeb8656c64e61d550fb0088e10666c11
+  PGPickerView: 037acfb132a4c8054fb43aaa59a5ff50c7f747f5
+  Protobuf: dd1aaea7140debfe4dd0683fb8ef208e527ae153
+  QCloudCore: d63a1045124a7a22b76c35688983c05742307f8e
+  QCloudCOSXML: 2bd6e33937fa95df5ebae4a0b6405c80cc94a202
+  ReactiveObjC: 011caa393aa0383245f2dcf9bf02e86b80b36040
+  SDCycleScrollView: b3c9a5ed840c771c4938978174c7c9d9feefeb96
+  SDWebImage: 5de80a0302de9e377e62f47d2fa1304efff0e55f
+  SPPageMenu: da182aafcec55719d5c326103cc7716c1e48f311
+  SSZipArchive: fa16b8cc4cdeceb698e5e5d9f67e9558532fbf23
+  SVGAPlayer: c666a7886b72ee77d494c49aa4fd61df175dd103
+  SVProgressHUD: 1428aafac632c1f86f62aa4243ec12008d7a51d6
+  SYFavoriteButton: 9e1ec437f1aec618c2282439a46d75208afd38e4
+  Toast: 91b396c56ee72a5790816f40d3a94dd357abc196
+  TXIMSDK_iOS: c75175b843c2adfeb137dd54a92d7721d8fe53db
+  TXIMSDK_TUIKit_iOS: 4b2dc7fa98bab179b199a9a411cbce57de8c337a
+  WechatOpenSDK: 6a4d1436c15b3b5fe2a0bd383f3046010186da44
+
+PODFILE CHECKSUM: 08c36004639c8207bfd6c9e293b19063570df445
+
+COCOAPODS: 1.10.1

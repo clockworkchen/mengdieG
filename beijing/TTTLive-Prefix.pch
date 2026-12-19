@@ -1,0 +1,47 @@
+//
+//  TTTLive-Prefix.pch
+//  TTTLive
+//
+//  Created by yanzhen on 2018/8/21.
+//  Copyright © 2018年 yanzhen. All rights reserved.
+//
+
+
+#ifndef TTTLive_Prefix_pch
+#define TTTLive_Prefix_pch
+
+
+#ifdef __OBJC__
+
+#import "UIView+Toast.h"
+#import <ImSDK/ImSDK.h>
+#import <Masonry.h>
+#import "LXTAlertView.h"
+#import "YLNetworkInterface.h"
+#import "APIManager.h"
+#import "SLHelper.h"
+#import "ToolManager.h"
+#import "BaseView.h"
+#import "MansionEnum.h"
+#import "FURenderer.h"
+#import "faceunity/authpack.h"
+#import "FUUserDefault.h"
+#import "FUCamera.h"
+#import <AgoraRtcKit/AgoraRtcEngineKit.h>
+#import "JChatConstants.h"
+#import "AgoraManager.h"
+#import "YLPushManager.h"
+
+#if TARGET_IPHONE_SIMULATOR
+        // DOYAN
+#else
+#import <PayFramework/PySdkViewController.h>
+#endif
+
+#import "UPPaymentControl.h"
+#import "TextAlertView.h"
+
+#endif
+
+
+#endif /* TTTLive_Prefix_pch */

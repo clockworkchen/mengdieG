@@ -1,0 +1,68 @@
+
+
+platform:ios,'9.0'
+
+target 'beijing' do
+	pod 'AFNetworking', '~> 4.0.1'
+	pod 'SVProgressHUD'
+	pod 'Masonry'
+	pod 'PGPickerView'
+pod 'SDCycleScrollView', '~> 1.80'
+pod 'SDWebImage', '5.0.0'
+	pod 'FLAnimatedImage', '~> 1.0'
+	pod 'MJExtension', '3.0.13'
+	pod 'QCloudCOSXML'
+	pod 'CocoaAsyncSocket', '7.4.1'
+	pod 'MJRefresh', '~> 3.4.1'
+
+	pod 'JPush'
+	pod 'WechatOpenSDK', '~> 1.8.7.1'
+	pod 'SYFavoriteButton'
+	pod 'CocoaLumberjack'
+	pod 'GPUImage'
+	pod 'SPPageMenu'
+	pod 'SVGAPlayer', '~> 2.5.2'
+        pod 'TXIMSDK_TUIKit_iOS', '~> 4.6.54'
+        
+#        pod "PLPlayerKit", :podspec => 'https://raw.githubusercontent.com/pili-engineering/PLPlayerKit/master/PLPlayerKit-Universal.podspec'
+
+
+#post_install do |installer|
+#    installer.pods_project.targets.each do |target|
+#        target.build_configurations.each do |config|
+#            # Fix libstdc++.6在Xcode10编译报错问题
+#            if target.name == "Pods-beijing"
+#                xcconfig_path = config.base_configuration_reference.real_path
+#                xcconfig = File.read(xcconfig_path)
+#                new_xcconfig = xcconfig.sub('stdc++.6', 'c++')
+#                
+#                File.open(xcconfig_path, "w") { |file| file << new_xcconfig }
+#            end
+#        end
+#    end
+#end
+
+
+#pod 'ShareSDK3/ShareSDKPlatforms/QQ',:git => ‘https://github.com/MobClub/ShareSDK-for-iOS-Spec.git'
+#pod 'ShareSDK3/ShareSDKPlatforms/SinaWeibo',:git => ‘https://github.com/MobClub/ShareSDK-for-iOS-Spec.git'
+#pod 'ShareSDK3/ShareSDKPlatforms/WeChat',:git => ‘https://github.com/MobClub/ShareSDK-for-iOS-Spec.git'
+#pod 'mob_sharesdk/ShareSDKPlatforms/QQ'
+#pod 'mob_sharesdk/ShareSDKPlatforms/SinaWeibo'
+#pod 'mob_sharesdk/ShareSDKPlatforms/WeChat'
+
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      config.build_settings['ENABLE_BITCODE'] = 'NO'
+      next unless config.base_configuration_reference
+      path = config.base_configuration_reference.real_path
+      next unless File.exist?(path)
+      xcconfig = File.read(path)
+      File.write(path, xcconfig.gsub(' -l"stdc++"', ''))
+    end
+  end
+end
+
