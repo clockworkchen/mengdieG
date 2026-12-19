@@ -12,29 +12,19 @@ concurrency:
 jobs:
   verify:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
           persist-credentials: false
-      - name: Test project JSON parser on macOS
+      - name: Build and test with the shared entrypoint
         run: |
-          xcodebuild -version
-          src=beijing/Base/Tool/Json
-          xcrun --sdk macosx clang -fobjc-arc -framework Foundation -I"$src" "$src/SBJsonBase.m" "$src/SBJsonParser.m" ci/json-test.m -o "$RUNNER_TEMP/json-test"
-          "$RUNNER_TEMP/json-test"
-      - name: Build unsigned iOS device app
-        run: |
-          cmp Podfile.lock Pods/Manifest.lock
-          xcodebuild -quiet -workspace beijing.xcworkspace -scheme beijing -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
-          app="$RUNNER_TEMP/dd/Build/Products/Debug-iphoneos/1v1demo.app"
-          test -x "$app/1v1demo"
-          xcrun lipo "$app/1v1demo" -verify_arch arm64
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/1v1demo.zip"
+          chmod +x ci/build-ios.sh
+          OUT="$RUNNER_TEMP/ios" ci/build-ios.sh all
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-iphoneos-debug
-          path: ${{ runner.temp }}/1v1demo.zip
+          path: ${{ runner.temp }}/ios/1v1demo-iphoneos.zip
           retention-days: 7
           if-no-files-found: error

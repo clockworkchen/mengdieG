@@ -18,6 +18,10 @@
 
 @property (assign, nonatomic) int selectIndex;//判断在那个页面的
 
-
 @end
 
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+
+@property (strong, nonatomic) UIWindow *window;
+
+@end

@@ -90,6 +90,9 @@ TIMUserStatusListener
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     
     [UITextViewWorkaround executeWorkaround];
+    if (!self.window) {
+        self.window = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+    }
     [self.window makeKeyAndVisible];
     
     //监听音乐是否被打断
@@ -877,5 +880,35 @@ void interruptionListenner(void* inClientData, UInt32 inInterruptionState)
     }
 }
 
+- (UISceneConfiguration *)application:(UIApplication *)application configurationForConnectingSceneSession:(UISceneSession *)connectingSceneSession options:(UISceneConnectionOptions *)options {
+    UISceneConfiguration *configuration = [[UISceneConfiguration alloc] initWithName:@"Default Configuration" sessionRole:connectingSceneSession.role];
+    configuration.delegateClass = [SceneDelegate class];
+    return configuration;
+}
 
 @end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)connectionOptions {
+    if (![scene isKindOfClass:[UIWindowScene class]]) {
+        return;
+    }
+    UIWindowScene *windowScene = (UIWindowScene *)scene;
+    AppDelegate *appDelegate = (AppDelegate *)[UIApplication sharedApplication].delegate;
+    UIWindow *window = appDelegate.window;
+    if (!window) {
+        window = [[UIWindow alloc] initWithWindowScene:windowScene];
+        if (self.window.rootViewController) {
+            window.rootViewController = self.window.rootViewController;
+        }
+        appDelegate.window = window;
+    } else {
+        window.windowScene = windowScene;
+    }
+    self.window = window;
+    [window makeKeyAndVisible];
+}
+
+@end
+

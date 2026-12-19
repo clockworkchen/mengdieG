@@ -82,8 +82,8 @@
 		6761971C210EA0E7002A4254 /* videoListHandle.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761971B210EA0E7002A4254 /* videoListHandle.m */; };
 		6761AAFA20FED59A009BA405 /* AppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AAF920FED59A009BA405 /* AppDelegate.m */; };
 		6761AB0820FED59C009BA405 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AB0720FED59C009BA405 /* main.m */; };
-		6761AB1220FED59C009BA405 /* beijingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AB1120FED59C009BA405 /* beijingTests.m */; };
-		6761AB1D20FED59D009BA405 /* beijingUITests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AB1C20FED59D009BA405 /* beijingUITests.m */; };
+		6761AB1220FED59C009BA405 /* yiliaoTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AB1120FED59C009BA405 /* yiliaoTests.m */; };
+		6761AB1D20FED59D009BA405 /* yiliaoUITests.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AB1C20FED59D009BA405 /* yiliaoUITests.m */; };
 		6761AC0F20FED97E009BA405 /* OpenAL.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6761AC0E20FED97D009BA405 /* OpenAL.framework */; };
 		6761AC1120FED983009BA405 /* OpenGLES.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6761AC1020FED983009BA405 /* OpenGLES.framework */; };
 		6761AC1320FEDA02009BA405 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6761AC1220FEDA02009BA405 /* Accelerate.framework */; };
@@ -986,10 +986,10 @@
 		6761AAF920FED59A009BA405 /* AppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = AppDelegate.m; sourceTree = "<group>"; };
 		6761AB0720FED59C009BA405 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		6761AB0D20FED59C009BA405 /* beijingTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = beijingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		6761AB1120FED59C009BA405 /* beijingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = beijingTests.m; sourceTree = "<group>"; };
+		6761AB1120FED59C009BA405 /* yiliaoTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = yiliaoTests.m; sourceTree = "<group>"; };
 		6761AB1320FED59C009BA405 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		6761AB1820FED59D009BA405 /* beijingUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = beijingUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		6761AB1C20FED59D009BA405 /* beijingUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = beijingUITests.m; sourceTree = "<group>"; };
+		6761AB1C20FED59D009BA405 /* yiliaoUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = yiliaoUITests.m; sourceTree = "<group>"; };
 		6761AB1E20FED59D009BA405 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		6761AC0E20FED97D009BA405 /* OpenAL.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OpenAL.framework; path = System/Library/Frameworks/OpenAL.framework; sourceTree = SDKROOT; };
 		6761AC1020FED983009BA405 /* OpenGLES.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OpenGLES.framework; path = System/Library/Frameworks/OpenGLES.framework; sourceTree = SDKROOT; };
@@ -2338,7 +2338,6 @@
 				6706D43B21A98ACC00E68F9E /* MediaPlayer.framework in Frameworks */,
 				6733B7C4219BBDD700FB8832 /* PushKit.framework in Frameworks */,
 				677DB90C2193DBED00FF93C6 /* libsqlite3.0.tbd in Frameworks */,
-				A67A4F00247FE805002C14D4 /* jpush-extension-ios-1.1.1.a in Frameworks */,
 				677DB90A2193DBD600FF93C6 /* MobileCoreServices.framework in Frameworks */,
 				677DB9082193DBB500FF93C6 /* AudioToolbox.framework in Frameworks */,
 				A6D305A0246D68080093C5A5 /* QQConnector.framework in Frameworks */,
@@ -2840,7 +2839,7 @@
 		6761AB1020FED59C009BA405 /* beijingTests */ = {
 			isa = PBXGroup;
 			children = (
-				6761AB1120FED59C009BA405 /* beijingTests.m */,
+				6761AB1120FED59C009BA405 /* yiliaoTests.m */,
 				6761AB1320FED59C009BA405 /* Info.plist */,
 			);
 			path = beijingTests;
@@ -2849,7 +2848,7 @@
 		6761AB1B20FED59D009BA405 /* beijingUITests */ = {
 			isa = PBXGroup;
 			children = (
-				6761AB1C20FED59D009BA405 /* beijingUITests.m */,
+				6761AB1C20FED59D009BA405 /* yiliaoUITests.m */,
 				6761AB1E20FED59D009BA405 /* Info.plist */,
 			);
 			path = beijingUITests;
@@ -7974,8 +7973,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A259F7FA221FBB43000701EC /* AnchorMatchingViewController.m in Sources */,
-				6761AB1220FED59C009BA405 /* beijingTests.m in Sources */,
+				6761AB1220FED59C009BA405 /* yiliaoTests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -7983,7 +7981,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6761AB1D20FED59D009BA405 /* beijingUITests.m in Sources */,
+				6761AB1D20FED59D009BA405 /* yiliaoUITests.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -8219,6 +8217,7 @@
 					"-l\"c++\"",
 					"-l\"jcore-ios-2.1.1\"",
 					"-l\"jpush-ios-3.2.1\"",
+					"-l\"jpush-extension-ios-1.1.1\"",
 					"-l\"resolv\"",
 					"-l\"sqlite3.0\"",
 					"-l\"z\"",
@@ -8367,6 +8366,7 @@
 					"-l\"c++\"",
 					"-l\"jcore-ios-2.1.1\"",
 					"-l\"jpush-ios-3.2.1\"",
+					"-l\"jpush-extension-ios-1.1.1\"",
 					"-l\"resolv\"",
 					"-l\"sqlite3.0\"",
 					"-l\"z\"",
@@ -8420,7 +8420,6 @@
 		6761AB2520FED59D009BA405 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = ZVRGTX2X3D;
 				INFOPLIST_FILE = beijingTests/Info.plist;
@@ -8432,14 +8431,12 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.beijingTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/beijing.app/beijing";
 			};
 			name = Debug;
 		};
 		6761AB2620FED59D009BA405 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -8455,7 +8452,6 @@
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/beijing.app/beijing";
 			};
 			name = Release;
 		};
@@ -8656,6 +8652,7 @@
 					"-l\"c++\"",
 					"-l\"jcore-ios-2.1.1\"",
 					"-l\"jpush-ios-3.2.1\"",
+					"-l\"jpush-extension-ios-1.1.1\"",
 					"-l\"resolv\"",
 					"-l\"sqlite3.0\"",
 					"-l\"z\"",
@@ -8709,7 +8706,6 @@
 		67A5F1C1215A4146003518E4 /* ad hoc distribution */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -8725,7 +8721,6 @@
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				"PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*]" = "";
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/beijing.app/beijing";
 			};
 			name = "ad hoc distribution";
 		};
