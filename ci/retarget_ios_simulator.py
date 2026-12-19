@@ -270,12 +270,27 @@ def extract_arm64_slice(path: Path) -> bytes:
     return data
 
 
+def wrap_fat_arm64(thin: bytes) -> bytes:
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "thin"
+        dst = Path(tmp) / "fat"
+        src.write_bytes(thin)
+        subprocess.check_call(
+            ["xcrun", "lipo", "-create", str(src), "-output", str(dst)],
+            stdout=subprocess.DEVNULL,
+        )
+        return dst.read_bytes()
+
+
 def rewrite_binary(path: Path) -> bytes:
     data = extract_arm64_slice(path)
     if data.startswith(b"!<arch>\n"):
         return rewrite_archive(data)
     if is_macho64(data):
-        return rewrite_macho64(data)
+        rewritten = rewrite_macho64(data)
+        if path.parent.name.endswith(".framework"):
+            return wrap_fat_arm64(rewritten)
+        return rewritten
     raise ValueError(f"unsupported binary format: {path}")
 
 
