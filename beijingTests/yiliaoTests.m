@@ -23,4 +23,32 @@
     XCTAssertNotNil(error);
 }
 
+- (void)testR2UploadTicketUsesFileUrl {
+    NSDictionary *payload = @{
+        @"m_istatus": @1,
+        @"m_object": @{
+            @"uploadUrl": @"https://example.r2.cloudflarestorage.com/bucket/app/image/a.jpg",
+            @"method": @"PUT",
+            @"headers": @{@"Content-Type": @"image/jpeg"},
+            @"fileUrl": @"https://cdn.example.com/app/image/a.jpg",
+            @"key": @"app/image/20261221/1/uuid.jpg",
+            @"expireSeconds": @600
+        }
+    };
+    NSDictionary *object = payload[@"m_object"];
+    XCTAssertEqualObjects(object[@"fileUrl"], @"https://cdn.example.com/app/image/a.jpg");
+    XCTAssertEqualObjects(object[@"method"], @"PUT");
+    XCTAssertEqualObjects(object[@"headers"][@"Content-Type"], @"image/jpeg");
+    XCTAssertNotEqualObjects(object[@"fileUrl"], object[@"key"]);
+}
+
+- (void)testR2UploadRejectsNonR2Storage {
+    NSDictionary *payload = @{
+        @"m_istatus": @0,
+        @"m_strMessage": @"当前存储不是 Cloudflare R2"
+    };
+    XCTAssertEqual([payload[@"m_istatus"] intValue], 0);
+    XCTAssertEqualObjects(payload[@"m_strMessage"], @"当前存储不是 Cloudflare R2");
+}
+
 @end

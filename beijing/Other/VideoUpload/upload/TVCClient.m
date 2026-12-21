@@ -10,6 +10,7 @@
 #import "TVCCommon.h"
 #import "TVCClientInner.h"
 #import "TVCReport.h"
+#import "YLR2Uploader.h"
 #import <AVFoundation/AVFoundation.h>
 #import <QCloudCore/QCloudCore.h>
 #import <QCloudCore/QCloudAuthentationV5Creator.h>
@@ -34,6 +35,7 @@
 @property(nonatomic, strong) NSString* serverIP;
 @property (nonatomic, strong) QCloudCOSXMLUploadObjectRequest* uploadRequest;
 @property(nonatomic, strong) TVCReportInfo* reportInfo;
+- (void)uploadVideoByLegacyCOS:(TVCUploadParam *)param result:(TVCResultBlock)result progress:(TVCProgressBlock)progress;
 @end
 
 @implementation TVCClient
@@ -54,6 +56,45 @@
 }
 
 - (void)uploadVideo:(TVCUploadParam *)param result:(TVCResultBlock)result progress:(TVCProgressBlock)progress {
+    if (param.videoPath.length == 0) {
+        [self uploadVideoByLegacyCOS:param result:result progress:progress];
+        return;
+    }
+
+    __weak typeof(self) weakSelf = self;
+    [YLR2Uploader uploadFileAtPath:param.videoPath fileType:@"video" progress:^(long long done, long long total) {
+        if (progress) {
+            progress((NSInteger)done, (NSInteger)total);
+        }
+    } success:^(NSString *fileUrl) {
+        void (^finishWithCover)(NSString *) = ^(NSString *coverUrl) {
+            TVCUploadResponse *rsp = [[TVCUploadResponse alloc] init];
+            rsp.retCode = TVC_OK;
+            rsp.descMsg = @"r2 upload success";
+            rsp.videoURL = fileUrl;
+            rsp.coverURL = coverUrl ?: @"";
+            rsp.videoId = @"";
+            if (result) {
+                result(rsp);
+            }
+        };
+        if (param.coverPath.length > 0) {
+            [YLR2Uploader uploadFileAtPath:param.coverPath fileType:@"image" success:^(NSString *coverUrl) {
+                finishWithCover(coverUrl);
+            } failure:^(NSString *message) {
+                NSLog(@"R2 封面上传失败，继续返回视频地址: %@", message);
+                finishWithCover(@"");
+            }];
+        } else {
+            finishWithCover(@"");
+        }
+    } failure:^(NSString *message) {
+        NSLog(@"R2 视频上传不可用，回退原有上传: %@", message);
+        [weakSelf uploadVideoByLegacyCOS:param result:result progress:progress];
+    }];
+}
+
+- (void)uploadVideoByLegacyCOS:(TVCUploadParam *)param result:(TVCResultBlock)result progress:(TVCProgressBlock)progress {
     TVCUploadResponse *rsp = nil;
     //check config
     rsp = [self checkConfig:self.config];

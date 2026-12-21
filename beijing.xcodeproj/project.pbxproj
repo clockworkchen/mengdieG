@@ -157,6 +157,7 @@
 		6761AD9120FEDE21009BA405 /* Star.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AD7A20FEDE21009BA405 /* Star.m */; };
 		6761AD9220FEDE21009BA405 /* YLTapGesture.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AD7D20FEDE21009BA405 /* YLTapGesture.m */; };
 		6761AD9320FEDE21009BA405 /* YLUploadImageExtension.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AD8020FEDE21009BA405 /* YLUploadImageExtension.m */; };
+		A1B2C3D420FEDE21009BA405 /* YLR2Uploader.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D220FEDE21009BA405 /* YLR2Uploader.m */; };
 		6761AD9520FEDE21009BA405 /* WXApiManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AD8620FEDE21009BA405 /* WXApiManager.m */; };
 		6761AD9920FEDE4A009BA405 /* NSString+Extension.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AD9820FEDE49009BA405 /* NSString+Extension.m */; };
 		6761AEC020FEE048009BA405 /* YLReportController.m in Sources */ = {isa = PBXBuildFile; fileRef = 6761AE3920FEE047009BA405 /* YLReportController.m */; };
@@ -1105,6 +1106,8 @@
 		6761AD7D20FEDE21009BA405 /* YLTapGesture.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = YLTapGesture.m; sourceTree = "<group>"; };
 		6761AD7F20FEDE21009BA405 /* YLUploadImageExtension.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = YLUploadImageExtension.h; sourceTree = "<group>"; };
 		6761AD8020FEDE21009BA405 /* YLUploadImageExtension.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = YLUploadImageExtension.m; sourceTree = "<group>"; };
+		A1B2C3D120FEDE21009BA405 /* YLR2Uploader.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = YLR2Uploader.h; sourceTree = "<group>"; };
+		A1B2C3D220FEDE21009BA405 /* YLR2Uploader.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = YLR2Uploader.m; sourceTree = "<group>"; };
 		6761AD8520FEDE21009BA405 /* WXApiManager.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WXApiManager.h; sourceTree = "<group>"; };
 		6761AD8620FEDE21009BA405 /* WXApiManager.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = WXApiManager.m; sourceTree = "<group>"; };
 		6761AD9720FEDE49009BA405 /* NSString+Extension.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = "NSString+Extension.h"; sourceTree = "<group>"; };
@@ -3361,6 +3364,8 @@
 			children = (
 				6761AD7F20FEDE21009BA405 /* YLUploadImageExtension.h */,
 				6761AD8020FEDE21009BA405 /* YLUploadImageExtension.m */,
+				A1B2C3D120FEDE21009BA405 /* YLR2Uploader.h */,
+				A1B2C3D220FEDE21009BA405 /* YLR2Uploader.m */,
 			);
 			path = uploadPicture;
 			sourceTree = "<group>";
@@ -7850,6 +7855,7 @@
 				A6F97AFF2445E6E5005E103F /* NewDetailRZTableViewCell.m in Sources */,
 				A68AB55B248DE16A002F5D35 /* MansionMessageView.m in Sources */,
 				6761AD9320FEDE21009BA405 /* YLUploadImageExtension.m in Sources */,
+				A1B2C3D420FEDE21009BA405 /* YLR2Uploader.m in Sources */,
 				A6D30B5B246D6B970093C5A5 /* UIColor+PGHex.m in Sources */,
 				67487108214CE76D00E032CE /* CachesManager.m in Sources */,
 				6791E4AA21C890B800530F66 /* mapInfoHandle.m in Sources */,
@@ -8150,6 +8156,7 @@
 					"$(PROJECT_DIR)/beijing/Other/TiLiveSDK",
 					"$(PROJECT_DIR)/beijing/Other/Agora",
 					"$(PROJECT_DIR)/beijing",
+					"$(PROJECT_DIR)/beijing/model/basicModel/uploadPicture",
 				);
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_PREFIX_HEADER = "$(SRCROOT)/beijing/TTTLive-Prefix.pch";
@@ -8299,6 +8306,7 @@
 					"$(PROJECT_DIR)/beijing/Other/TiLiveSDK",
 					"$(PROJECT_DIR)/beijing/Other/Agora",
 					"$(PROJECT_DIR)/beijing",
+					"$(PROJECT_DIR)/beijing/model/basicModel/uploadPicture",
 				);
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_PREFIX_HEADER = "$(SRCROOT)/beijing/TTTLive-Prefix.pch";
@@ -8585,6 +8593,7 @@
 					"$(PROJECT_DIR)/beijing/Other/TiLiveSDK",
 					"$(PROJECT_DIR)/beijing/Other/Agora",
 					"$(PROJECT_DIR)/beijing",
+					"$(PROJECT_DIR)/beijing/model/basicModel/uploadPicture",
 				);
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_PREFIX_HEADER = "$(SRCROOT)/beijing/TTTLive-Prefix.pch";

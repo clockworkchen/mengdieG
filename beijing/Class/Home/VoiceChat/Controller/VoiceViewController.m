@@ -31,6 +31,7 @@
 #import "YLJsonExtension.h"
 #import "SVGAParser.h"
 #import "SVGAPlayer.h"
+#import "YLR2Uploader.h"
 
 @interface VoiceViewController ()
 <
@@ -487,20 +488,27 @@ AgoraRtcEngineDelegate
     }
 }
 
-// 上传录音文件到腾讯云
+// 上传录音文件：优先 R2 预签名直传，失败后回退腾讯云 COS
 - (void)uploadRecordToTXY {
     if (_recordingPath.length == 0 || _recordingPath == nil) {
         return;
     }
-//    NSString *path = [CacheManager recorderMP3PathWithFileName:self.beginTime];
+    __weak typeof(self) weakSelf = self;
+    [YLR2Uploader uploadFileAtPath:_recordingPath fileType:@"audio" success:^(NSString *fileUrl) {
+        [weakSelf uploadRecordWithUrl:fileUrl];
+    } failure:^(NSString *message) {
+        NSLog(@"R2 录音上传不可用，回退腾讯云 COS: %@", message);
+        [weakSelf uploadRecordByCOS];
+    }];
+}
+
+- (void)uploadRecordByCOS {
     QCloudCOSXMLUploadObjectRequest* put = [QCloudCOSXMLUploadObjectRequest new];
-    //设置一些上传的参数
     put.object = [self.beginTime stringByAppendingString:@".mp3"];
     put.bucket = bascicTecentCloud_bucket;
     put.body = [NSURL fileURLWithPath:_recordingPath];
     [put setFinishBlock:^(QCloudUploadObjectResult *result, NSError *error) {
         if (nil == error) {
-            //成功
             NSMutableDictionary *dic = (NSMutableDictionary *)[result qcloud_modelToJSONObject];
             [self uploadRecordWithUrl:dic[@"Location"]];
         } else {
