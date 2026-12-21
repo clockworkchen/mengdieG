@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A101ZEG00000000000000004 /* YLZegoSession.m in Sources */ = {isa = PBXBuildFile; fileRef = A101ZEG00000000000000003 /* YLZegoSession.m */; };
+		A101ZEG00000000000000008 /* YLZegoRTC.m in Sources */ = {isa = PBXBuildFile; fileRef = A101ZEG00000000000000007 /* YLZegoRTC.m */; };
+		A101ZEG0000000000000000C /* YLZegoIM.m in Sources */ = {isa = PBXBuildFile; fileRef = A101ZEG0000000000000000B /* YLZegoIM.m */; };
 		2D57C293DBF5D3BEE9672CB9 /* libPods-beijing.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B383B03CF69D3E45525C210 /* libPods-beijing.a */; };
 		6706D43921A982DB00E68F9E /* noAudio.mp3 in Resources */ = {isa = PBXBuildFile; fileRef = 6706D43821A982DA00E68F9E /* noAudio.mp3 */; };
 		6706D43B21A98ACC00E68F9E /* MediaPlayer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6706D43A21A98ACC00E68F9E /* MediaPlayer.framework */; };
@@ -859,6 +862,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A101ZEG00000000000000001 /* YLZegoSession.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = beijing/model/basicModel/zego/YLZegoSession.h; sourceTree = SOURCE_ROOT; };
+		A101ZEG00000000000000003 /* YLZegoSession.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = beijing/model/basicModel/zego/YLZegoSession.m; sourceTree = SOURCE_ROOT; };
+		A101ZEG00000000000000005 /* YLZegoRTC.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = beijing/model/basicModel/zego/YLZegoRTC.h; sourceTree = SOURCE_ROOT; };
+		A101ZEG00000000000000007 /* YLZegoRTC.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = beijing/model/basicModel/zego/YLZegoRTC.m; sourceTree = SOURCE_ROOT; };
+		A101ZEG00000000000000009 /* YLZegoIM.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = beijing/model/basicModel/zego/YLZegoIM.h; sourceTree = SOURCE_ROOT; };
+		A101ZEG0000000000000000B /* YLZegoIM.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = beijing/model/basicModel/zego/YLZegoIM.m; sourceTree = SOURCE_ROOT; };
 		1CEF41ACA44D9936CF035047 /* Pods-beijing.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-beijing.release.xcconfig"; path = "Pods/Target Support Files/Pods-beijing/Pods-beijing.release.xcconfig"; sourceTree = "<group>"; };
 		2BCD91EA8D4451F19055B748 /* Pods-beijing.ad hoc distribution.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-beijing.ad hoc distribution.xcconfig"; path = "Pods/Target Support Files/Pods-beijing/Pods-beijing.ad hoc distribution.xcconfig"; sourceTree = "<group>"; };
 		6706D43821A982DA00E68F9E /* noAudio.mp3 */ = {isa = PBXFileReference; lastKnownFileType = audio.mp3; path = noAudio.mp3; sourceTree = "<group>"; };
@@ -2438,6 +2447,12 @@
 			children = (
 				6744730B21096AC1002ABE43 /* YLSocketExtension.h */,
 				6744730C21096AC1002ABE43 /* YLSocketExtension.m */,
+				A101ZEG00000000000000001 /* YLZegoSession.h */,
+				A101ZEG00000000000000003 /* YLZegoSession.m */,
+				A101ZEG00000000000000005 /* YLZegoRTC.h */,
+				A101ZEG00000000000000007 /* YLZegoRTC.m */,
+				A101ZEG00000000000000009 /* YLZegoIM.h */,
+				A101ZEG0000000000000000B /* YLZegoIM.m */,
 			);
 			path = asynSocket;
 			sourceTree = "<group>";
@@ -7567,6 +7582,9 @@
 				A6BCA033244EA5C100D47005 /* NewHeaderView.m in Sources */,
 				674F46622137D957009F5B5C /* searchListHandle.m in Sources */,
 				6744730D21096AC1002ABE43 /* YLSocketExtension.m in Sources */,
+				A101ZEG00000000000000004 /* YLZegoSession.m in Sources */,
+				A101ZEG00000000000000008 /* YLZegoRTC.m in Sources */,
+				A101ZEG0000000000000000C /* YLZegoIM.m in Sources */,
 				A24D0AA0221BEC6E00A47D53 /* UserMatchingActionView.m in Sources */,
 				6761AED720FEE048009BA405 /* MyVideoPlayViewController.m in Sources */,
 				A65823CD23B9A36800DD0199 /* WebPayViewController.m in Sources */,

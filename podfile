@@ -1,6 +1,6 @@
 
 
-platform:ios,'9.0'
+platform:ios,'15.0'
 
 target 'beijing' do
 	pod 'AFNetworking', '~> 4.0.1'
@@ -23,6 +23,8 @@ pod 'SDWebImage', '5.0.0'
 	pod 'SPPageMenu'
 	pod 'SVGAPlayer', '~> 2.5.2'
         pod 'TXIMSDK_TUIKit_iOS', '~> 4.6.54'
+        pod 'ZegoExpressEngine', '3.25.0'
+        pod 'ZIM', '3.3.0'
         
 #        pod "PLPlayerKit", :podspec => 'https://raw.githubusercontent.com/pili-engineering/PLPlayerKit/master/PLPlayerKit-Universal.podspec'
 

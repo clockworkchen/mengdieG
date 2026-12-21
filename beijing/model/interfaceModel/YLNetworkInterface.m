@@ -8,6 +8,7 @@
 #import "HAMCSHA1.h"
 #import "YLNetworkInterface.h"
 #import "APIManager.h"
+#import "YLZegoSession.h"
 #import <SVProgressHUD.h>
 #import "YLUserDefault.h"
 #import <MJExtension.h>
@@ -1507,9 +1508,14 @@ page 页码
 #pragma mark ---- 视频聊天签名
 + (void)getVideoChatAutograph:(int)userId anchorId:(int)anchorId block:(JSONVideoChatAutographBlock)block
 {
+    [self getVideoChatAutograph:userId anchorId:anchorId chatType:1 block:block];
+}
+
++ (void)getVideoChatAutograph:(int)userId anchorId:(int)anchorId chatType:(int)chatType block:(JSONVideoChatAutographBlock)block
+{
     NSString *urlStr = [self getServiceIPUrl:getVideoChatAutographURL];
     
-    [APIManager requestWithChatPath:urlStr Param:@{@"userId":[NSNumber numberWithInt:userId],@"anthorId":[NSNumber numberWithInt:anchorId]} success:^(id dataBody) {
+    [APIManager requestWithChatPath:urlStr Param:@{@"userId":[NSNumber numberWithInt:userId],@"anthorId":[NSNumber numberWithInt:anchorId],@"rtcVersion":@1,@"chatType":@(chatType)} success:^(id dataBody) {
         
         if (code == OperationSuccess) {
             NSDictionary *objectDic = dataBody[@"m_object"];
@@ -1517,6 +1523,9 @@ page 页码
 //            NSString *userSig = objectDic[@"userSig"];
             NSString *userSig = [NSString stringWithFormat:@"%@", objectDic[@"rtcToken"]];
             int roomId = [objectDic[@"roomId"] intValue];
+            NSString *provider = [NSString stringWithFormat:@"%@", objectDic[@"provider"] ?: @"agora"];
+            int peerId = userId == [YLUserDefault userDefault].t_id ? anchorId : userId;
+            [[YLZegoSession shared] rememberRoom:roomId provider:provider peerId:peerId chatType:chatType];
             
             int onlineState = 0;
             if ([objectDic.allKeys containsObject:@"onlineState"]) {

@@ -1,2 +1,4 @@
 ${PODS_ROOT}/Target Support Files/Pods-beijing/Pods-beijing-frameworks.sh
 ${PODS_ROOT}/TXIMSDK_iOS/ImSDK.framework
+${PODS_XCFRAMEWORKS_BUILD_DIR}/ZIM/ZIM.framework/ZIM
+${PODS_XCFRAMEWORKS_BUILD_DIR}/ZegoExpressEngine/ZegoExpressEngine.framework/ZegoExpressEngine

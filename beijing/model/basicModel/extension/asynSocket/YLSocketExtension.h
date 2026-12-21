@@ -8,11 +8,8 @@
 
 #import <UIKit/UIKit.h>
 #import <Foundation/Foundation.h>
-#import "GCDAsyncSocket.h"
 
 @interface YLSocketExtension : NSObject
-
-@property (nonatomic ,strong) GCDAsyncSocket *clientSocket;
 
 typedef void (^YLSocketBlock)(NSString *jsonStr);
 

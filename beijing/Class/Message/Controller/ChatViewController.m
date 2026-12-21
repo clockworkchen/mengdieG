@@ -77,6 +77,8 @@
 
 #import "SVGAParser.h"
 #import "SVGAPlayer.h"
+#import "YLZegoIM.h"
+#import "YLZegoSession.h"
 
 
 @interface ChatViewController ()<TUIChatControllerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, UITextFieldDelegate, AVAudioRecorderDelegate, AVAudioPlayerDelegate, LFImagePickerControllerDelegate, TFaceViewDelegate>
@@ -119,6 +121,8 @@
 //礼物特效
 @property (nonatomic, strong) SVGAParser    *parser;
 @property (nonatomic, strong) SVGAPlayer    *player;
+@property (nonatomic, strong) UITableView *zegoTable;
+@property (nonatomic, strong) NSMutableArray<YLZegoIMMessage *> *zegoMessages;
 
 @end
 
@@ -138,6 +142,7 @@
     [[AVAudioSession sharedInstance] setActive:YES error:nil];
     
     [self setChatVC];
+    [self checkImState];
     
 //    [self setReceiver];// 设置红外感光的监听
     [self addNotification];
@@ -154,6 +159,12 @@
     [self.navigationController setNavigationBarHidden:NO];
     
     [self checkImState];
+    if (([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) && !self.zegoTable) {
+        [self.chat.view removeFromSuperview];
+        [self.chat removeFromParentViewController];
+        self.chat = nil;
+        [self setupZegoChat];
+    }
     
     //上报已读
     [_conv setReadMessage:nil succ:nil fail:nil];
@@ -275,14 +286,43 @@
 
 #pragma mark - func
 - (void)checkImState {
+    if ([YLZegoSession shared].imUsesZego || [YLZegoIM shared].loggedIn) {
+        if ([YLZegoIM shared].loggedIn) {
+            if (!self.zegoTable) {
+                [self setupZegoChat];
+            }
+            [self setChatNavigationTitle];
+            [self reloadZegoHistory];
+        } else {
+            [SLHelper TIMLoginSuccess:^{
+                if (!self.zegoTable) {
+                    [self setupZegoChat];
+                }
+                [self setChatNavigationTitle];
+                [self reloadZegoHistory];
+            } fail:^{
+                [self.navigationController popViewControllerAnimated:YES];
+            }];
+        }
+        return;
+    }
     //检测IM登录状态
     if ([[TIMManager sharedInstance] getLoginStatus] != 1) {
         [SLHelper TIMLoginSuccess:^{
+            if ([YLZegoSession shared].imUsesZego && !self.zegoTable) {
+                [self setupZegoChat];
+            } else if (!self.chat) {
+                [self setChatVC];
+            }
             [self setChatNavigationTitle];
+            [self reloadZegoHistory];
         } fail:^{
             [self.navigationController popViewControllerAnimated:YES];
         }];
     } else {
+        if (!self.chat) {
+            [self setChatVC];
+        }
         [self setChatNavigationTitle];
     }
 }
@@ -394,7 +434,25 @@
         if (code == 1 || code == 3) {
             TUITextMessageCellData *data = [[TUITextMessageCellData alloc] initWithDirection:MsgDirectionOutgoing];
             data.content = sendText;
-            [self.chat sendMessage:data];
+            if (self.zegoTable || [YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+                if (!self.zegoTable) {
+                    [self setupZegoChat];
+                }
+                [[YLZegoIM shared] sendText:sendText toPeerUserId:self.otherUserId done:^(BOOL ok, NSString *message) {
+                    if (!ok) {
+                        [SVProgressHUD showInfoWithStatus:message ?: @"发送失败"];
+                        return;
+                    }
+                    YLZegoIMMessage *item = [YLZegoIMMessage new];
+                    item.text = sendText;
+                    item.outgoing = YES;
+                    item.timestamp = [NSDate date];
+                    [self.zegoMessages addObject:item];
+                    [self.zegoTable reloadData];
+                }];
+            } else {
+                [self.chat sendMessage:data];
+            }
             self->textField.text = nil;
         } else if (code == -1){
             //余额不足
@@ -716,6 +774,16 @@
 
 #pragma mark - chat vc
 - (void)setChatVC {
+    if (!self.zegoTable) {
+        [self setupZegoChat];
+    }
+    return;
+    if (self.zegoTable || [YLZegoSession shared].imUsesZego || [YLZegoIM shared].loggedIn) {
+        if (!self.zegoTable) {
+            [self setupZegoChat];
+        }
+        return;
+    }
     NSInteger idCard = _otherUserId+10000;
     NSString *receiver = [NSString stringWithFormat:@"%ld",(long)idCard];
     _conv = [[TIMManager sharedInstance] getConversation:TIM_C2C receiver:receiver];
@@ -737,13 +805,43 @@
     [self topView];
     // 自定义inputbBar
     [self reSetInputBar];
-    
-    
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tableViewDidTouched)];
     [self.chat.messageController.tableView addGestureRecognizer:tap];
     _chat.messageController.tableView.y = coinLabelHeight;
-    
 }
+
+- (void)setupZegoChat {
+    self.zegoMessages = [NSMutableArray array];
+    self.zegoTable = [[UITableView alloc] initWithFrame:CGRectMake(0, coinLabelHeight, App_Frame_Width, APP_Frame_Height - SafeAreaTopHeight - coinLabelHeight - 56) style:UITableViewStylePlain];
+    self.zegoTable.dataSource = (id<UITableViewDataSource>)self;
+    self.zegoTable.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.zegoTable.backgroundColor = XZRGB(0xf5f5f5);
+    [self.view addSubview:self.zegoTable];
+    [self topView];
+    [self reSetInputBar];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zegoMessageArrived:) name:YLZegoIMDidReceiveMessageNotification object:nil];
+    [self reloadZegoHistory];
+}
+
+- (void)reloadZegoHistory {
+    if (!self.zegoTable) {
+        return;
+    }
+    [[YLZegoIM shared] historyWithPeerUserId:self.otherUserId done:^(NSArray<YLZegoIMMessage *> *messages) {
+        self.zegoMessages = [messages mutableCopy];
+        [self.zegoTable reloadData];
+    }];
+}
+
+- (void)zegoMessageArrived:(NSNotification *)note {
+    NSInteger peer = [note.userInfo[@"peerUserId"] integerValue];
+    if (peer != self.otherUserId + 10000) {
+        return;
+    }
+    [self.zegoMessages addObject:note.object];
+    [self.zegoTable reloadData];
+}
+
 
 - (void)tableViewDidTouched {
     [self.view endEditing:YES];
@@ -1402,6 +1500,28 @@
         [_emojiView addSubview:sendBtn];
     }
     return _emojiView;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    if (tableView != self.zegoTable) {
+        return 0;
+    }
+    return self.zegoMessages.count;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"zego"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"zego"];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        cell.backgroundColor = UIColor.clearColor;
+        cell.textLabel.numberOfLines = 0;
+    }
+    YLZegoIMMessage *item = self.zegoMessages[indexPath.row];
+    cell.textLabel.text = item.text;
+    cell.textLabel.textAlignment = item.outgoing ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    cell.textLabel.textColor = item.outgoing ? XZRGB(0xae4ffd) : XZRGB(0x333333);
+    return cell;
 }
 
 #pragma mark - dealloc

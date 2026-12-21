@@ -32,6 +32,8 @@
 #import "SVGAParser.h"
 #import "SVGAPlayer.h"
 #import "YLR2Uploader.h"
+#import "YLZegoSession.h"
+#import "YLZegoRTC.h"
 
 @interface VoiceViewController ()
 <
@@ -262,7 +264,11 @@ AgoraRtcEngineDelegate
                 [LXTAlertView videoVIPAlert];
             } else {
                 [[VoiceManager shareManager] hangupVoiceWithOtherId:self.otherId];
-                [[AgoraManager shareManager] leaveChannel];
+                if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+                    [[YLZegoRTC shared] leaveRoom];
+                } else {
+                    [[AgoraManager shareManager] leaveChannel];
+                }
                 [self dismissViewControllerAnimated:YES completion:nil];
             }
         }
@@ -280,12 +286,20 @@ AgoraRtcEngineDelegate
     } else if (tag == 1) {
         //静音
         _voiceActionView.muteBtn.selected = !_voiceActionView.muteBtn.selected;
-        [[AgoraManager shareManager] muteLocalAudioStream:_voiceActionView.muteBtn.selected];
+        if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+            [[YLZegoRTC shared] muteLocalAudio:_voiceActionView.muteBtn.selected];
+        } else {
+            [[AgoraManager shareManager] muteLocalAudioStream:_voiceActionView.muteBtn.selected];
+        }
         
     } else if (tag == 2) {
         //免提
         _voiceActionView.voiceBtn.selected = !_voiceActionView.voiceBtn.selected;
-        [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:_voiceActionView.voiceBtn.selected];
+        if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+            [[YLZegoRTC shared] setSpeaker:_voiceActionView.voiceBtn.selected];
+        } else {
+            [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:_voiceActionView.voiceBtn.selected];
+        }
     } else if (tag == 3) {
         //关注
         if (_voiceActionView.followBtn.selected) {
@@ -469,7 +483,11 @@ AgoraRtcEngineDelegate
         [[NSNotificationCenter defaultCenter] removeObserver:self];
         
         [[VoiceManager shareManager] hangupVoiceWithOtherId:self.otherId];
-        [[AgoraManager shareManager] leaveChannel];
+        if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+            [[YLZegoRTC shared] leaveRoom];
+        } else {
+            [[AgoraManager shareManager] leaveChannel];
+        }
         [self dismissViewControllerAnimated:YES completion:nil];
     }];
     
@@ -519,13 +537,21 @@ AgoraRtcEngineDelegate
 - (void)closeVolumeButtonClick:(UIButton *)sender {
     // 静音
     sender.selected = !sender.selected;
-    [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        [[YLZegoRTC shared] muteLocalAudio:sender.selected];
+    } else {
+        [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+    }
 }
 
 - (void)maxVolumeButtonClick:(UIButton *)sender {
     // 扩音
     sender.selected = !sender.selected;
-    [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:sender.selected];
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        [[YLZegoRTC shared] setSpeaker:sender.selected];
+    } else {
+        [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:sender.selected];
+    }
 }
 
 #pragma mark - subViews
@@ -654,6 +680,18 @@ AgoraRtcEngineDelegate
 
 #pragma mark - agora
 - (void)joinChannelIsCallOther:(BOOL)isCallOther {
+    if ([[YLZegoSession shared] roomUsesZego:_roomId]) {
+        int peerId = (int)_otherId;
+        __weak typeof(self) weakSelf = self;
+        [[YLZegoRTC shared] joinRoom:_roomId peerId:peerId isVideo:NO localView:nil remoteView:nil success:^{
+            [[YLZegoRTC shared] setSpeaker:YES];
+        } fail:^(NSString *message) {
+            [SVProgressHUD showInfoWithStatus:message];
+            [[YLZegoRTC shared] leaveRoom];
+            [weakSelf dismissViewControllerAnimated:YES completion:nil];
+        }];
+        return;
+    }
     [[AgoraManager shareManager] joinChannelWithRoomId:_roomId addDelegate:self isVideo:NO success:^{
         if (isCallOther) {
             [[AgoraManager shareManager].rtcEngineKit setDefaultAudioRouteToSpeakerphone:YES];
@@ -663,7 +701,11 @@ AgoraRtcEngineDelegate
         }
         } fail:^{
             [SVProgressHUD showInfoWithStatus:@"登录房间失败"];
-            [[AgoraManager shareManager] leaveChannel];
+            if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+                [[YLZegoRTC shared] leaveRoom];
+            } else {
+                [[AgoraManager shareManager] leaveChannel];
+            }
             [self dismissViewControllerAnimated:YES completion:nil];
         }];
 }

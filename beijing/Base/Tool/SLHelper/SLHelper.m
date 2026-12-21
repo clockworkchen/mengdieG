@@ -19,6 +19,8 @@
 #import "AppDelegate.h"
 #import "LXTAlertView.h"
 #import <SVProgressHUD.h>
+#import "YLZegoSession.h"
+#import "YLZegoIM.h"
 
 @implementation SLHelper
 
@@ -338,52 +340,61 @@
 
 + (void)TIMLoginSuccess:(void(^)(void))success fail:(void (^)(void))fail {
     [SVProgressHUD show];
-    [YLNetworkInterface getDataWithUserImSig:[YLUserDefault userDefault].t_id block:^(NSString *token) {
-        if (token.length > 0) {
-            //登录腾讯云IM
-            
-            TIMLoginParam *loginParam = [[TIMLoginParam alloc] init];
-            NSString *strId = [NSString stringWithFormat:@"%d",[YLUserDefault userDefault].t_id+10000];
-            loginParam.identifier = strId;
-            loginParam.userSig = token;
-            loginParam.appidAt3rd = bascicTecentCloudIMAppId;
-            [[TIMManager sharedInstance] login:loginParam succ:^(){
+    [[YLZegoSession shared] refreshIMConfig:^(BOOL zego) {
+        if (zego) {
+            [[YLZegoIM shared] loginWithSuccess:^{
                 [SVProgressHUD dismiss];
-                
                 if (success) {
                     success();
                 }
-                
-                TIMTokenParam *param = [[TIMTokenParam alloc] init];
-            #if DEBUG
-                //开发
-                param.busiId = basicIMPushId_dev;
-            #else
-                //生产
-                param.busiId = basicIMPushId;
-            #endif
-                AppDelegate *appDelegate = (AppDelegate *)[[UIApplication sharedApplication] delegate];
-                [param setToken:appDelegate.deviceToken];
-                [[TIMManager sharedInstance] setToken:param succ:^{
-                    //更新IM头像和昵称
-                    
-                    NSString *nickName = (NSString *)[SLDefaultsHelper getSLDefaults:@"user_nick_name"];
-                    NSString *headImage = (NSString *)[SLDefaultsHelper getSLDefaults:@"user_head_image"];
-                    
-                    [[TIMFriendshipManager sharedInstance] modifySelfProfile:@{TIMProfileTypeKey_Nick:nickName,TIMProfileTypeKey_FaceUrl:headImage} succ:nil fail:nil];
-                    
-                } fail:nil];
-            } fail:^(int code, NSString * err) {
+            } fail:^(NSString *message) {
                 [SVProgressHUD dismiss];
                 if (fail) {
                     fail();
                 }
-                [LXTAlertView alertViewDefaultOnlySureWithTitle:@"温馨提示" message:[NSString stringWithFormat:@"出错了->code:%d,msg:%@",code,err]];
+                NSString *tip = @"ZIM 登录失败";
+                if (message.length > 0) {
+                    tip = message;
+                }
+                [LXTAlertView alertViewDefaultOnlySureWithTitle:@"温馨提示" message:tip];
             }];
+            return;
         }
+        [YLNetworkInterface getDataWithUserImSig:[YLUserDefault userDefault].t_id block:^(NSString *token) {
+            if (token.length > 0) {
+                TIMLoginParam *loginParam = [[TIMLoginParam alloc] init];
+                NSString *strId = [NSString stringWithFormat:@"%d",[YLUserDefault userDefault].t_id+10000];
+                loginParam.identifier = strId;
+                loginParam.userSig = token;
+                loginParam.appidAt3rd = bascicTecentCloudIMAppId;
+                [[TIMManager sharedInstance] login:loginParam succ:^(){
+                    [SVProgressHUD dismiss];
+                    if (success) {
+                        success();
+                    }
+                    TIMTokenParam *param = [[TIMTokenParam alloc] init];
+#if DEBUG
+                    param.busiId = basicIMPushId_dev;
+#else
+                    param.busiId = basicIMPushId;
+#endif
+                    AppDelegate *appDelegate = (AppDelegate *)[[UIApplication sharedApplication] delegate];
+                    [param setToken:appDelegate.deviceToken];
+                    [[TIMManager sharedInstance] setToken:param succ:^{
+                        NSString *nickName = (NSString *)[SLDefaultsHelper getSLDefaults:@"user_nick_name"];
+                        NSString *headImage = (NSString *)[SLDefaultsHelper getSLDefaults:@"user_head_image"];
+                        [[TIMFriendshipManager sharedInstance] modifySelfProfile:@{TIMProfileTypeKey_Nick:nickName,TIMProfileTypeKey_FaceUrl:headImage} succ:nil fail:nil];
+                    } fail:nil];
+                } fail:^(int code, NSString * err) {
+                    [SVProgressHUD dismiss];
+                    if (fail) {
+                        fail();
+                    }
+                    [LXTAlertView alertViewDefaultOnlySureWithTitle:@"温馨提示" message:[NSString stringWithFormat:@"出错了->code:%d,msg:%@",code,err]];
+                }];
+            }
+        }];
     }];
-    
 }
-
 
 @end
