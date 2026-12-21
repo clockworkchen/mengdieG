@@ -38,6 +38,7 @@
 #import "UIButton+LXMImagePosition.h"
 #import "VoiceManager.h"
 #import "GuardAlertView.h"
+#import "YLZegoIM.h"
 #import "VIPRechargeViewController.h"
 
 
@@ -74,6 +75,8 @@
 @property (nonatomic, strong) AVAudioRecorder *recorder;
 @property (nonatomic, strong) NSTimer *recordTimer;
 @property (nonatomic, strong) godnessInfoHandle *infoHandle;
+@property (nonatomic, strong) UITableView *zegoTable;
+@property (nonatomic, strong) NSMutableArray<YLZegoIMMessage *> *zegoMessages;
 
 @end
 
@@ -208,9 +211,19 @@
         return;
     }
 
-    TUITextMessageCellData *data = [[TUITextMessageCellData alloc] initWithDirection:MsgDirectionOutgoing];
-    data.content = textField.text;
-    [self.chat sendMessage:data];
+    NSString *sendText = textField.text;
+    [[YLZegoIM shared] sendText:sendText toPeerUserId:self.otherUserId done:^(BOOL ok, NSString *message) {
+        if (!ok) {
+            [SVProgressHUD showInfoWithStatus:message.length ? message : @"发送失败"];
+            return;
+        }
+        YLZegoIMMessage *item = [YLZegoIMMessage new];
+        item.text = sendText;
+        item.outgoing = YES;
+        item.timestamp = [NSDate date];
+        [self.zegoMessages addObject:item];
+        [self.zegoTable reloadData];
+    }];
     self->textField.text = nil;
 }
 
@@ -502,6 +515,19 @@
 
 #pragma mark - chat vc
 - (void)setChatVC {
+    self.zegoMessages = [NSMutableArray array];
+    self.zegoTable = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, App_Frame_Width, APP_Frame_Height - SafeAreaTopHeight - 120) style:UITableViewStylePlain];
+    self.zegoTable.dataSource = (id<UITableViewDataSource>)self;
+    self.zegoTable.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.zegoTable.backgroundColor = XZRGB(0xf5f5f5);
+    [self.view addSubview:self.zegoTable];
+    [self reSetInputBar];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zegoMessageArrived:) name:YLZegoIMDidReceiveMessageNotification object:nil];
+    [[YLZegoIM shared] historyWithPeerUserId:self.otherUserId done:^(NSArray<YLZegoIMMessage *> *messages) {
+        self.zegoMessages = [messages mutableCopy];
+        [self.zegoTable reloadData];
+    }];
+    return;
     NSInteger idCard = _otherUserId+10000;
     NSString *receiver = [NSString stringWithFormat:@"%ld",(long)idCard];
     _conv = [[TIMManager sharedInstance] getConversation:TIM_C2C receiver:receiver];
@@ -863,6 +889,33 @@
         [_emojiView addSubview:sendBtn];
     }
     return _emojiView;
+}
+
+- (void)zegoMessageArrived:(NSNotification *)note {
+    NSInteger peer = [note.userInfo[@"peerUserId"] integerValue];
+    if (peer != self.otherUserId + 10000) {
+        return;
+    }
+    [self.zegoMessages addObject:note.object];
+    [self.zegoTable reloadData];
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return tableView == self.zegoTable ? self.zegoMessages.count : 0;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"zego"];
+    if (!cell) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"zego"];
+        cell.selectionStyle = UITableViewCellSelectionStyleNone;
+        cell.backgroundColor = UIColor.clearColor;
+        cell.textLabel.numberOfLines = 0;
+    }
+    YLZegoIMMessage *item = self.zegoMessages[indexPath.row];
+    cell.textLabel.text = item.text;
+    cell.textLabel.textAlignment = item.outgoing ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    return cell;
 }
 
 #pragma mark - dealloc

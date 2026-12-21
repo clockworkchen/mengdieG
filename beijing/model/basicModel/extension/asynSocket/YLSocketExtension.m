@@ -33,20 +33,22 @@
 #ifdef NSFoundationVersionNumber_iOS_9_x_Max
 #import <UserNotifications/UserNotifications.h>
 #endif
-#include <netdb.h>
-#include <arpa/inet.h>
 #import "MansionVideoViewController.h"
 #import "MansionCallMeViewController.h"
+#import "YLZegoSession.h"
+#import "YLZegoIM.h"
 
 
-@interface YLSocketExtension ()
-{
-    
-    int connectNum;
-}
+@interface YLSocketExtension () <NSURLSessionWebSocketDelegate>
 
 @property (nonatomic ,strong) YLSocketBlock socketBlock;
 @property (nonatomic, assign) BOOL      isUserChatLive;
+@property (nonatomic, strong) NSURLSession *session;
+@property (nonatomic, strong) NSURLSessionWebSocketTask *task;
+@property (nonatomic, assign) BOOL online;
+@property (nonatomic, assign) BOOL connecting;
+@property (nonatomic, assign) NSInteger generation;
+@property (nonatomic, assign) int connectNum;
 
 @end
 
@@ -67,101 +69,136 @@
     return socket;
 }
 
+- (NSURLSession *)session {
+    if (!_session) {
+        NSURLSessionConfiguration *config = [NSURLSessionConfiguration defaultSessionConfiguration];
+        _session = [NSURLSession sessionWithConfiguration:config delegate:self delegateQueue:[NSOperationQueue mainQueue]];
+    }
+    return _session;
+}
+
+- (void)sendText:(NSString *)text {
+    if (!self.task || text.length == 0) {
+        return;
+    }
+    NSURLSessionWebSocketMessage *message = [[NSURLSessionWebSocketMessage alloc] initWithString:text];
+    [self.task sendMessage:message completionHandler:^(NSError *error) {
+        if (error) {
+            NSLog(@"wss send failed %@", error);
+        }
+    }];
+}
+
 - (void)connectHost {
-    _clientSocket = nil;
-    if (![self.clientSocket isConnected]) {
-        struct hostent *host = gethostbyname([SOCKETIP UTF8String]);
-        NSString *socketIp = @"";
-        if (host != NULL) {
-            socketIp = [NSString stringWithUTF8String:inet_ntoa(*((struct in_addr*)host->h_addr_list[0]))];
-        }
-        [self.clientSocket connectToHost:socketIp onPort:12580 withTimeout:-1 error:nil];
+    if ([YLUserDefault userDefault].t_id <= 0) {
+        return;
     }
+    NSString *token = [[NSUserDefaults standardUserDefaults] objectForKey:@"T_TOKEN"];
+    if (token.length == 0) {
+        return;
+    }
+    if (self.online || self.connecting) {
+        return;
+    }
+    self.connecting = YES;
+    NSInteger generation = ++self.generation;
+    NSURL *url = [NSURL URLWithString:@"wss://api.uuim.tech/ws"];
+    self.task = [self.session webSocketTaskWithURL:url];
+    [self.task resume];
+    NSLog(@"wss connecting uid=%d", [YLUserDefault userDefault].t_id);
+    [self receiveForGeneration:generation];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (generation == self.generation && !self.online) {
+            NSLog(@"wss login timeout");
+            [self.task cancel];
+            self.connecting = NO;
+            [self scheduleReconnect];
+        }
+    });
 }
 
-
-- (GCDAsyncSocket *)clientSocket {
-    if (!_clientSocket) {
-        _clientSocket = [[GCDAsyncSocket alloc] initWithDelegate:self delegateQueue:dispatch_get_main_queue()];
-    }
-    return _clientSocket;
+- (void)receiveForGeneration:(NSInteger)generation {
+    __weak typeof(self) weakSelf = self;
+    [self.task receiveMessageWithCompletionHandler:^(NSURLSessionWebSocketMessage *message, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (generation != weakSelf.generation) {
+                return;
+            }
+            if (error) {
+                NSLog(@"wss closed %@", error);
+                weakSelf.online = NO;
+                weakSelf.connecting = NO;
+                weakSelf.task = nil;
+                [weakSelf scheduleReconnect];
+                return;
+            }
+            NSString *text = message.string;
+            if (text.length == 0 && message.data) {
+                text = [[NSString alloc] initWithData:message.data encoding:NSUTF8StringEncoding];
+            }
+            [weakSelf handleSocketText:text];
+            [weakSelf receiveForGeneration:generation];
+        });
+    }];
 }
 
-#pragma mark - GCDAsynSocket Delegate
--(void)socketDidDisconnect:(GCDAsyncSocket *)sock withError:(NSError *)err{
-    if(err){
-        NSLog(@"___socket 断开连接 error:%@", err);
-        if (connectNum > 10) {
-            connectNum = 0;
-//            [SVProgressHUD showInfoWithStatus:@"当前连接已超时，视频语音通话功能暂无法使用，请稍后再试"];
-            [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reConnectSocketFiveMinute) object:nil];
-            [self performSelector:@selector(reConnectSocketFiveMinute) withObject:nil afterDelay:300];
-        } else {
-            [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reConnectSocketSixSecond) object:nil];
-            [self performSelector:@selector(reConnectSocketSixSecond) withObject:nil afterDelay:6];
-        }
+- (void)scheduleReconnect {
+    if ([YLUserDefault userDefault].t_id <= 0) {
+        return;
     }
+    self.connectNum += 1;
+    NSTimeInterval delay = self.connectNum > 10 ? 30 : MIN(30, pow(2, MIN(self.connectNum, 5)));
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(connectHost) object:nil];
+    [self performSelector:@selector(connectHost) withObject:nil afterDelay:delay];
+}
+
+- (void)heartbeat {
+    if (!self.online) {
+        return;
+    }
+    [self sendText:@"0x11"];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(heartbeat) object:nil];
+    [self performSelector:@selector(heartbeat) withObject:nil afterDelay:25];
 }
 
 - (void)reConnectSocketSixSecond {
     [self connectHost];
-    connectNum ++;
 }
 
 - (void)reConnectSocketFiveMinute {
     [self connectHost];
 }
 
-- (void)socket:(GCDAsyncSocket *)sock didConnectToHost:(NSString *)host port:(uint16_t)port{
-    NSLog(@"___socket 连接成功");
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reConnectSocketFiveMinute) object:nil];
-    connectNum = 0;
-    
-    [self.clientSocket performBlock:^{
-        [self.clientSocket enableBackgroundingOnSocket];
-        if ([YLUserDefault userDefault].t_id > 0) {
-            NSDictionary *dic = @{@"mid":[NSNumber numberWithInt:30001],
-                                  @"userId":[NSNumber numberWithInt:[YLUserDefault userDefault].t_id],
-                                  @"t_is_vip":[NSNumber numberWithInt:[YLUserDefault userDefault].t_is_vip],
-                                  @"t_role":[NSNumber numberWithInt:[YLUserDefault userDefault].t_role],
-                                  @"t_sex":[NSNumber numberWithInt:[YLUserDefault userDefault].t_sex]};
-            NSString *jsonStr = [YLJsonExtension jsonStrWitNSDictonary:dic];
-            NSMutableData *mudata = [NSString encodeSocket:jsonStr];
-            
-            [self.clientSocket writeData:mudata withTimeout:-1 tag:0];
-        }
-        [self.clientSocket readDataWithTimeout:-1 tag:0];
-    }];
-}
-
 - (void)unReceivePingMessage {
-//    [SVProgressHUD showInfoWithStatus:@"当前连接已断开，正在重新连接..."];
     [self connectHost];
 }
 
-- (void)socket:(GCDAsyncSocket *)sock didReadData:(NSData *)data withTag:(long)tag{
-    
-    NSUInteger len = [data length];
-    
-    
-    if (len >= 12) {
-        NSData *bodyData = [data subdataWithRange:NSMakeRange(8, len - 12)];
-        
-        NSString * str = [[NSString alloc] initWithData:bodyData encoding:NSUTF8StringEncoding];
-        
-        if ([str isEqualToString:@"0x11"]) {
-            NSMutableData *mudata = [NSString encodeSocket:@"01010"];
-
-            [self.clientSocket writeData:mudata withTimeout:-1 tag:0];
-            [self.clientSocket readDataWithTimeout:-1 tag:0];
-            
-//            NSLog(@"___socket PingPong ~");
-            [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(unReceivePingMessage) object:nil];
-            [self performSelector:@selector(unReceivePingMessage) withObject:nil afterDelay:35.0];
-        }else{
-            NSDictionary *dic = [YLJsonExtension dictionaryWithJsonString:str];
-            int mid = [dic[@"mid"] intValue];
-            NSLog(@"___socket mid:%d", mid);
+- (void)handleSocketText:(NSString *)str {
+    if (str.length == 0) {
+        return;
+    }
+    if ([str isEqualToString:@"01010"]) {
+        return;
+    }
+    if ([str isEqualToString:@"0x11"]) {
+        [self sendText:@"01010"];
+        return;
+    }
+    NSDictionary *dic = [YLJsonExtension dictionaryWithJsonString:str];
+    int mid = [dic[@"mid"] intValue];
+    NSLog(@"___socket mid:%d", mid);
+    if (mid == 30002 && [dic[@"state"] intValue] == 1) {
+        self.online = YES;
+        self.connecting = NO;
+        self.connectNum = 0;
+        NSLog(@"wss login ok");
+        [[YLZegoSession shared] startCapabilityReports];
+        [self heartbeat];
+        return;
+    }
+    if (!self.online) {
+        return;
+    }
             if (mid == 30002) {
                 //socket 登录成功
             } else if (mid == 30003) {
@@ -392,10 +429,6 @@
                 // V2房间语音通知连线   语音挂断
                 [[NSNotificationCenter defaultCenter] postNotificationName:@"MASIONVOICEHANGUP" object:nil];
             }
-            
-            [self.clientSocket readDataWithTimeout:-1 tag:0];
-        }
-    }
 }
 
 - (void)mansionNewSocket:(NSDictionary *)dic type:(MansionChatType)type {
@@ -498,7 +531,14 @@
 
 - (void)disconnect
 {
-    [self.clientSocket disconnect];
+    self.generation += 1;
+    self.online = NO;
+    self.connecting = NO;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(connectHost) object:nil];
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(heartbeat) object:nil];
+    [[YLZegoSession shared] stopCapabilityReports];
+    [self.task cancel];
+    self.task = nil;
 }
 
 - (void)curControllerPresentVC:(NSDictionary *)dic {
@@ -534,6 +574,11 @@
     
     NSString *identifier = [NSString stringWithFormat:@"%ld",otherId+10000];
     //创建聊天
+    if ([YLZegoIM shared].loggedIn) {
+        [[YLZegoIM shared] sendText:[NSString stringWithFormat:@"%@", dic[@"msgContent"] ?: @""] toPeerUserId:otherId done:^(BOOL ok, NSString *message) {
+        }];
+        return;
+    }
     TIMConversation *c2cConversation = [[TIMManager sharedInstance] getConversation:TIM_C2C receiver:identifier];
     //发送消息
     TIMTextElem *textElem = [[TIMTextElem alloc] init];
@@ -568,8 +613,32 @@
     
 }
 
+- (void)URLSession:(NSURLSession *)session webSocketTask:(NSURLSessionWebSocketTask *)webSocketTask didOpenWithProtocol:(NSString *)protocol {
+    NSLog(@"wss opened protocol=%@", protocol);
+    if (webSocketTask != self.task) {
+        return;
+    }
+    NSString *token = [[NSUserDefaults standardUserDefaults] objectForKey:@"T_TOKEN"];
+    NSDictionary *login = @{@"mid": @30001,
+                            @"userId": @([YLUserDefault userDefault].t_id),
+                            @"t_token": token ?: @""};
+    NSData *data = [NSJSONSerialization dataWithJSONObject:login options:0 error:nil];
+    NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
+    [self sendText:json];
+}
+
+- (void)URLSession:(NSURLSession *)session webSocketTask:(NSURLSessionWebSocketTask *)webSocketTask didCloseWithCode:(NSURLSessionWebSocketCloseCode)closeCode reason:(NSData *)reason {
+    NSString *text = reason ? [[NSString alloc] initWithData:reason encoding:NSUTF8StringEncoding] : @"";
+    NSLog(@"wss close code=%ld reason=%@", (long)closeCode, text);
+    if (closeCode == NSURLSessionWebSocketCloseCodePolicyViolation) {
+        self.generation += 1;
+        self.online = NO;
+        self.connecting = NO;
+    }
+}
+
 - (BOOL)isConnected {
-    return self.clientSocket.isConnected;
+    return self.online;
 }
 
 @end

@@ -23,6 +23,8 @@
 #import "MessageListTableViewCell.h"
 #import "MessageHeaderView.h"
 #import <MJRefresh.h>
+#import "YLZegoIM.h"
+#import "YLZegoSession.h"
 
 @interface YLMessageController ()
 {
@@ -49,7 +51,9 @@
     [self getDataWithSystemMsg];
     
     
-    if ([[TIMManager sharedInstance] getLoginStatus] != 1) {
+    if ([YLZegoIM shared].loggedIn) {
+        [self getDataWithMsgList];
+    } else if ([[TIMManager sharedInstance] getLoginStatus] != 1) {
         [SLHelper TIMLoginSuccess:^{
             [self getDataWithMsgList];
         } fail:nil];
@@ -165,6 +169,26 @@
 
 #pragma mark - 获取im消息
 - (void)getDataWithMsgList {
+    if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+        [_msgTableView.mj_header endRefreshing];
+        [[YLZegoIM shared] conversations:^(NSArray<YLZegoIMConversation *> *items) {
+            [self->msgListArray removeAllObjects];
+            for (YLZegoIMConversation *item in items) {
+                MessageListModel *model = [MessageListModel new];
+                model.isTextMessage = YES;
+                model.userId = item.peerUserId;
+                MessageListDataModel *data = [MessageListDataModel new];
+                data.msgText = item.lastText ?: @"";
+                data.nickName = [NSString stringWithFormat:@"聊友:%ld", (long)item.peerUserId];
+                data.unReadMsgCount = item.unread;
+                data.timestamp = item.timestamp;
+                model.dataModel = data;
+                [self->msgListArray addObject:model];
+            }
+            [self.msgTableView reloadData];
+        }];
+        return;
+    }
     _conversationArray = [[TIMManager sharedInstance] getConversationList];
     [_msgTableView.mj_header endRefreshing];
     if ([_conversationArray count] == 0) {

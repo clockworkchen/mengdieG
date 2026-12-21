@@ -141,7 +141,7 @@
     _isUser  = isUser;
     
     [SVProgressHUD show];
-    [YLNetworkInterface getVideoChatAutograph:(int)_userId anchorId:(int)_anchorId block:^(NSString *userSig, int roomId, int onlineState) {
+    [YLNetworkInterface getVideoChatAutograph:(int)_userId anchorId:(int)_anchorId chatType:2 block:^(NSString *userSig, int roomId, int onlineState) {
         self.roomId = roomId;
         self.userSig= userSig;
         if (onlineState == 1 && isUser) {

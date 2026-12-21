@@ -32,6 +32,8 @@
 
 #import "AgoraManager.h"
 #import "FUCameraManager.h"
+#import "YLZegoSession.h"
+#import "YLZegoRTC.h"
 
 #import "PulpShadeView.h"
 
@@ -383,7 +385,11 @@ AgoraRtcEngineDelegate
         [YLNetworkInterface breakLinkRoomId:self.roomId];
         
         [self.cameraManager stopCapture];
-        [[AgoraManager shareManager] leaveChannel];
+        if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+            [[YLZegoRTC shared] leaveRoom];
+        } else {
+            [[AgoraManager shareManager] leaveChannel];
+        }
         
         
         // 关闭屏幕常亮
@@ -409,13 +415,21 @@ AgoraRtcEngineDelegate
 }
 
 - (void)clickedLivingViewVoiceBtn {
-    [[AgoraManager shareManager] muteLocalAudioStream:!_liveView.userMatchingLivingActionView.voiceBtn.selected];
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        [[YLZegoRTC shared] muteLocalAudio:!_liveView.userMatchingLivingActionView.voiceBtn.selected];
+    } else {
+        [[AgoraManager shareManager] muteLocalAudioStream:!_liveView.userMatchingLivingActionView.voiceBtn.selected];
+    }
     _liveView.userMatchingLivingActionView.voiceBtn.selected = !_liveView.userMatchingLivingActionView.voiceBtn.selected;
     
 }
 
 - (void)clickedLivingViewVoiceBtn:(UIButton *)sender {
-    [[AgoraManager shareManager] muteLocalAudioStream:!sender.selected];
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        [[YLZegoRTC shared] muteLocalAudio:!sender.selected];
+    } else {
+        [[AgoraManager shareManager] muteLocalAudioStream:!sender.selected];
+    }
     sender.selected = !sender.selected;
 }
 
@@ -756,6 +770,17 @@ AgoraRtcEngineDelegate
 
 #pragma mark - agora
 - (void)joinChannel {
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        __weak typeof(self) weakSelf = self;
+        [YLZegoRTC shared].delegate = (id<YLZegoRTCDelegate>)self;
+        [[YLZegoRTC shared] joinRoom:self.roomId peerId:self.userId isVideo:YES localView:_liveView.smallRightTopVideoImageView remoteView:_liveView.fullVideoImageView success:^{
+            [weakSelf callingSucessHandle];
+        } fail:^(NSString *message) {
+            [SVProgressHUD showInfoWithStatus:message];
+            [weakSelf clickedLivingViewEndBtn];
+        }];
+        return;
+    }
     [[AgoraManager shareManager] joinChannelWithRoomId:self.roomId addDelegate:self isVideo:YES success:^{
         if (self.isMeCallOther) {
             NSString *soundPath = [[NSBundle mainBundle] pathForResource:@"voice_call" ofType:@"mp3"];
@@ -765,6 +790,20 @@ AgoraRtcEngineDelegate
     } fail:^{
         [self clickedLivingViewEndBtn];
     }];
+}
+
+- (void)zegoRemoteUserJoined:(NSString *)userId {
+    [[YLZegoRTC shared] attachRemoteView:_liveView.fullVideoImageView];
+    [self callingSucessHandle];
+}
+
+- (void)zegoRemoteUserLeft:(NSString *)userId {
+    [SVProgressHUD showInfoWithStatus:@"对方已挂断"];
+    [self clickedLivingViewEndBtn];
+}
+
+- (void)zegoCallFailed:(NSString *)message {
+    [SVProgressHUD showInfoWithStatus:message];
 }
 
 - (void)callingSucessHandle {

@@ -359,6 +359,7 @@ typedef void (^JsonWechatBackBlock)(NSString *nickname,NSString *headimgurl,NSSt
 
 //视频聊天签名
 + (void)getVideoChatAutograph:(int)userId anchorId:(int)anchorId block:(JSONVideoChatAutographBlock)block;
++ (void)getVideoChatAutograph:(int)userId anchorId:(int)anchorId chatType:(int)chatType block:(JSONVideoChatAutographBlock)block;
 
 + (void)getVideoChatPriavteMapKey:(int)userId roomId:(int)roomId block:(JSONTokenStampBlock)block;
 

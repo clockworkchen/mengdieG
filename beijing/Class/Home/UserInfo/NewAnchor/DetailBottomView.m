@@ -15,6 +15,7 @@
 #import "ZYGiftRedEnvep.h"
 #import "GuardAlertView.h"
 #import "YLInsufficientManager.h"
+#import "YLZegoIM.h"
 
 @implementation DetailBottomView
 {
@@ -107,17 +108,15 @@
 }
 
 - (void)sendMessage {
-    TIMConversation *c2cConversation = [[TIMManager sharedInstance] getConversation:TIM_C2C receiver:[NSString stringWithFormat:@"%d", _infoHandle.t_idcard]];
-    TIMTextElem *textElem = [[TIMTextElem alloc] init];
-    [textElem setText:@"你好，看了你的资料，我很喜欢，方便聊碰碰吗？"];
-    TIMMessage *msg = [[TIMMessage alloc] init];
-    [msg addElem:textElem];
-    [c2cConversation sendMessage:msg succ:^(){
-        self.infoHandle.isGreet = YES;
-        [SVProgressHUD showSuccessWithStatus:@"打招呼成功"];
-    }fail:^(int code, NSString * err) {
+    NSInteger peerId = _anchorId;
+    [[YLZegoIM shared] sendText:@"你好，看了你的资料，我很喜欢，方便聊碰碰吗？" toPeerUserId:peerId done:^(BOOL ok, NSString *message) {
         [SVProgressHUD dismiss];
-        [LXTAlertView alertViewDefaultOnlySureWithTitle:@"失败" message:[NSString stringWithFormat:@"出错了->code:%d,msg:%@",code,err]];
+        if (ok) {
+            self.infoHandle.isGreet = YES;
+            [SVProgressHUD showSuccessWithStatus:@"打招呼成功"];
+        } else {
+            [LXTAlertView alertViewDefaultOnlySureWithTitle:@"失败" message:message.length ? message : @"打招呼失败"];
+        }
     }];
 }
 

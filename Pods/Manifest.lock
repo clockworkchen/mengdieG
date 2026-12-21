@@ -67,6 +67,8 @@ PODS:
     - Toast
     - TXIMSDK_iOS
   - WechatOpenSDK (1.8.7.1)
+  - ZegoExpressEngine (3.25.0)
+  - ZIM (3.3.0)
 
 DEPENDENCIES:
   - AFNetworking (~> 4.0.1)
@@ -88,9 +90,11 @@ DEPENDENCIES:
   - SYFavoriteButton
   - TXIMSDK_TUIKit_iOS (~> 4.6.54)
   - WechatOpenSDK (~> 1.8.7.1)
+  - ZegoExpressEngine (= 3.25.0)
+  - ZIM (= 3.3.0)
 
 SPEC REPOS:
-  https://github.com/CocoaPods/Specs.git:
+  trunk:
     - AFNetworking
     - CocoaAsyncSocket
     - CocoaLumberjack
@@ -119,9 +123,11 @@ SPEC REPOS:
     - TXIMSDK_iOS
     - TXIMSDK_TUIKit_iOS
     - WechatOpenSDK
+    - ZegoExpressEngine
+    - ZIM
 
 SPEC CHECKSUMS:
-  AFNetworking: 7864c38297c79aaca1500c33288e429c3451fdce
+  AFNetworking: 3bd23d814e976cd148d7d44c3ab78017b744cd58
   CocoaAsyncSocket: 7cbf214b27f8e7f7574db6a3fd96352ffaed433d
   CocoaLumberjack: db7cc9e464771f12054c22ff6947c5a58d43a0fd
   FLAnimatedImage: 4a0b56255d9b05f18b6dd7ee06871be5d3b89e31
@@ -149,7 +155,9 @@ SPEC CHECKSUMS:
   TXIMSDK_iOS: c75175b843c2adfeb137dd54a92d7721d8fe53db
   TXIMSDK_TUIKit_iOS: 4b2dc7fa98bab179b199a9a411cbce57de8c337a
   WechatOpenSDK: 6a4d1436c15b3b5fe2a0bd383f3046010186da44
+  ZegoExpressEngine: a95ea045a302a4157f730dfee5a569d447f6a976
+  ZIM: dcd75eb2a2617af6082bd3c94de927db4aa9cbed
 
-PODFILE CHECKSUM: 08c36004639c8207bfd6c9e293b19063570df445
+PODFILE CHECKSUM: d327b8c810defa15cffef628350217994da456ce
 
-COCOAPODS: 1.10.1
+COCOAPODS: 1.17.0

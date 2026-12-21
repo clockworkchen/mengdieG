@@ -114,7 +114,7 @@ static ChatLiveManager *chatLiveManager = nil;
     }
     
     WEAKSELF
-    [YLNetworkInterface getVideoChatAutograph:_userId anchorId:_anchorId block:^(NSString *userSig, int roomId, int onlineState) {
+    [YLNetworkInterface getVideoChatAutograph:_userId anchorId:_anchorId chatType:videoType block:^(NSString *userSig, int roomId, int onlineState) {
         weakSelf.roomId = roomId;
         if (onlineState == 1 && weakSelf.isUser) {
             //不足一分钟，提醒充值
