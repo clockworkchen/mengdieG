@@ -120,12 +120,14 @@ totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
     NSString *uploadUrl = [NSString stringWithFormat:@"%@", payload[@"uploadUrl"] ?: @""];
     NSString *fileUrl = [NSString stringWithFormat:@"%@", payload[@"fileUrl"] ?: @""];
     NSString *contentType = nil;
+    NSString *contentLength = nil;
     if ([payload[@"headers"] isKindOfClass:[NSDictionary class]]) {
         NSDictionary *headers = payload[@"headers"];
         for (NSString *key in headers) {
             if ([key caseInsensitiveCompare:@"Content-Type"] == NSOrderedSame) {
                 contentType = [NSString stringWithFormat:@"%@", headers[key]];
-                break;
+            } else if ([key caseInsensitiveCompare:@"Content-Length"] == NSOrderedSame) {
+                contentLength = [NSString stringWithFormat:@"%@", headers[key]];
             }
         }
     }
@@ -149,7 +151,33 @@ totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
     } else {
         ticket.headers = @{};
     }
+    if (contentLength.length > 0 && ![contentLength isEqualToString:@"(null)"]) {
+        ticket.contentLength = (unsigned long long)[contentLength longLongValue];
+    }
     return ticket;
+}
+
++ (NSDictionary<NSString *, NSArray<NSString *> *> *)allowedExtensions
+{
+    return @{
+        @"image": @[@"jpg", @"jpeg", @"png", @"webp", @"gif"],
+        @"audio": @[@"mp3", @"m4a", @"aac", @"amr", @"wav"],
+        @"video": @[@"mp4", @"mov"]
+    };
+}
+
++ (unsigned long long)maxSizeForFileType:(NSString *)fileType
+{
+    if ([fileType isEqualToString:@"image"]) {
+        return 10ULL * 1024ULL * 1024ULL;
+    }
+    if ([fileType isEqualToString:@"audio"]) {
+        return 20ULL * 1024ULL * 1024ULL;
+    }
+    if ([fileType isEqualToString:@"video"]) {
+        return 200ULL * 1024ULL * 1024ULL;
+    }
+    return 0;
 }
 
 + (NSString *)contentTypeForExtension:(NSString *)ext fileType:(NSString *)fileType headers:(NSDictionary *)headers
@@ -227,9 +255,17 @@ totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
     }
 
     NSString *fileExt = [self fileExtensionFromName:filePath];
-    if (fileExt.length == 0) {
+    NSArray<NSString *> *allowed = [self allowedExtensions][fileType ?: @""];
+    if (fileExt.length == 0 || allowed.count == 0 || ![allowed containsObject:fileExt]) {
         if (failure) {
             failure(@"不支持的文件类型");
+        }
+        return;
+    }
+    unsigned long long maxSize = [self maxSizeForFileType:fileType];
+    if (maxSize > 0 && fileSize > maxSize) {
+        if (failure) {
+            failure([NSString stringWithFormat:@"文件大小超出限制（最大 %lluMB）", maxSize / (1024ULL * 1024ULL)]);
         }
         return;
     }
@@ -249,6 +285,12 @@ totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
         if (!ticket) {
             if (failure) {
                 failure(errorMessage ?: @"存储服务未就绪");
+            }
+            return;
+        }
+        if (ticket.contentLength > 0 && ticket.contentLength != fileSize) {
+            if (failure) {
+                failure(@"获取上传地址失败");
             }
             return;
         }

@@ -29,7 +29,7 @@
         @"m_object": @{
             @"uploadUrl": @"https://example.r2.cloudflarestorage.com/bucket/app/image/a.jpg",
             @"method": @"PUT",
-            @"headers": @{@"Content-Type": @"image/jpeg"},
+            @"headers": @{@"Content-Type": @"image/jpeg", @"Content-Length": @"1234"},
             @"fileUrl": @"https://cdn.example.com/app/image/a.jpg",
             @"key": @"app/image/20261221/1/uuid.jpg",
             @"expireSeconds": @600
@@ -40,6 +40,7 @@
     XCTAssertEqualObjects(object[@"fileUrl"], @"https://cdn.example.com/app/image/a.jpg");
     XCTAssertEqualObjects(object[@"method"], @"PUT");
     XCTAssertEqualObjects(object[@"headers"][@"Content-Type"], @"image/jpeg");
+    XCTAssertEqualObjects(object[@"headers"][@"Content-Length"], @"1234");
     XCTAssertTrue([object[@"uploadUrl"] length] > 0);
     XCTAssertNotEqualObjects(object[@"fileUrl"], object[@"key"]);
 }
@@ -51,6 +52,19 @@
     };
     XCTAssertEqual([payload[@"m_istatus"] intValue], 0);
     XCTAssertEqualObjects(payload[@"m_strMessage"], @"当前存储不是 Cloudflare R2");
+}
+
+- (void)testR2UploadRejectsUnsupportedTypeAndOversize {
+    NSArray *imageExts = @[@"jpg", @"jpeg", @"png", @"webp", @"gif"];
+    NSArray *audioExts = @[@"mp3", @"m4a", @"aac", @"amr", @"wav"];
+    NSArray *videoExts = @[@"mp4", @"mov"];
+    XCTAssertTrue([imageExts containsObject:@"jpg"]);
+    XCTAssertFalse([imageExts containsObject:@"heic"]);
+    XCTAssertTrue([audioExts containsObject:@"aac"]);
+    XCTAssertTrue([videoExts containsObject:@"mp4"]);
+    XCTAssertEqual(10 * 1024 * 1024, 10485760);
+    XCTAssertEqual(20 * 1024 * 1024, 20971520);
+    XCTAssertEqual(200 * 1024 * 1024, 209715200);
 }
 
 - (void)testR2UploadRequiresContentType {

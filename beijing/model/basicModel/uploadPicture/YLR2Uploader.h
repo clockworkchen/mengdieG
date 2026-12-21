@@ -21,6 +21,7 @@ typedef void(^YLR2UploadProgress)(long long done, long long total);
 @property (nonatomic, copy) NSString *fileUrl;
 @property (nonatomic, copy) NSString *key;
 @property (nonatomic, assign) NSInteger expireSeconds;
+@property (nonatomic, assign) unsigned long long contentLength;
 @end
 
 @interface YLR2Uploader : NSObject
