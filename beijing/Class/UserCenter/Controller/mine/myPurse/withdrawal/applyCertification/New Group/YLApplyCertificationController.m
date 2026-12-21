@@ -164,6 +164,9 @@
     }
     
     [[YLUploadImageExtension shareInstance] uploadImage:pickerImage uplodImageblock:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0) {
+            return;
+        }
         [YLNetworkInterface veriIdentification:self->applyCerView.realNameTextField.text idenNo:self->applyCerView.idcardTextField.text img:self->base64 block:^(BOOL isSuccess) {
         if (isSuccess) {
         [YLNetworkInterface submitIdentificationData:[YLUserDefault userDefault].t_id t_user_hand:backImageUrl t_nam:self->applyCerView.realNameTextField.text t_id_card:self->applyCerView.idcardTextField.text block:^(BOOL isSuccess) {

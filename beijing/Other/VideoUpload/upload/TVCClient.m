@@ -57,7 +57,12 @@
 
 - (void)uploadVideo:(TVCUploadParam *)param result:(TVCResultBlock)result progress:(TVCProgressBlock)progress {
     if (param.videoPath.length == 0) {
-        [self uploadVideoByLegacyCOS:param result:result progress:progress];
+        TVCUploadResponse *rsp = [[TVCUploadResponse alloc] init];
+        rsp.retCode = TVC_ERR_INVALID_VIDEOPATH;
+        rsp.descMsg = @"videoPath is empty";
+        if (result) {
+            result(rsp);
+        }
         return;
     }
 
@@ -89,8 +94,13 @@
             finishWithCover(@"");
         }
     } failure:^(NSString *message) {
-        NSLog(@"R2 视频上传不可用，回退原有上传: %@", message);
-        [weakSelf uploadVideoByLegacyCOS:param result:result progress:progress];
+        NSLog(@"R2 视频上传失败: %@", message);
+        TVCUploadResponse *rsp = [[TVCUploadResponse alloc] init];
+        rsp.retCode = TVC_ERR_VIDEO_UPLOAD_FAILED;
+        rsp.descMsg = message.length > 0 ? message : @"上传失败";
+        if (result) {
+            result(rsp);
+        }
     }];
 }
 

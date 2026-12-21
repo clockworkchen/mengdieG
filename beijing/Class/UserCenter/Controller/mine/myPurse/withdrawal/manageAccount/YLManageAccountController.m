@@ -213,6 +213,9 @@
 {
     //上传图片
     [[YLUploadImageExtension shareInstance] uploadImage:[_addCodeBtn currentBackgroundImage] uplodImageblock:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0) {
+            return;
+        }
         [YLNetworkInterface modifyPutForwardData:[YLUserDefault userDefault].t_id t_real_name:self.nameTextField.text t_nick_name:nickName t_account_number:accountNumber t_type:type t_head_img:headPath qrCodeUrl:backImageUrl block:^(BOOL isSuccess) {
             if (isSuccess) {
                 [self.navigationController popViewControllerAnimated:YES];

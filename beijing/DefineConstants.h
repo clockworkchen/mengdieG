@@ -104,13 +104,13 @@ isPhoneX = [[UIApplication sharedApplication] delegate].window.safeAreaInsets.bo
 
 #ifdef is_debug
 
-#define SOCKETIP                 @"sk.ysyskj.cn" //碰碰本地
-#define INTERFACEADDRESS         @"http://app.ysyskj.cn"
+#define SOCKETIP                 @"api.uuim.tech"
+#define INTERFACEADDRESS         @"https://api.uuim.tech"
 
 #else
 
-#define SOCKETIP                 @"sk.ysyskj.cn"
-#define INTERFACEADDRESS         @"http://app.ysyskj.cn"
+#define SOCKETIP                 @"api.uuim.tech"
+#define INTERFACEADDRESS         @"https://api.uuim.tech"
 
 #endif
 

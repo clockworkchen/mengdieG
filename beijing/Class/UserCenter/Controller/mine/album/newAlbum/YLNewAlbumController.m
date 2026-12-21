@@ -258,6 +258,11 @@ SLPickerViewControllerDelegate
     if (self->type == YLUploadTypePhoto) {
         //图片
         [[YLUploadImageExtension shareInstance] uploadImage:self.uploadButton.currentImage uplodImageblock:^(NSString *backImageUrl) {
+            if (backImageUrl.length == 0) {
+                [SVProgressHUD showInfoWithStatus:@"上传图片失败"];
+                self.view.userInteractionEnabled = YES;
+                return;
+            }
             self->videoPictureUrlStr = backImageUrl;
             [self createAlbum:0 fileId:@"" videoImg:@""];
             

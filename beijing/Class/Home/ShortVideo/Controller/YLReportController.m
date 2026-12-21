@@ -305,6 +305,12 @@
     
     //上传多张图片
     [[YLUploadImageExtension shareInstance] uploadKindsOfPictures:self->uploadPicArray block:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0 || [backImageUrl containsString:@",,"] || [backImageUrl hasPrefix:@","] || [backImageUrl hasSuffix:@","]) {
+            [self->loadingView removeFromSuperview];
+            [SVProgressHUD showInfoWithStatus:@"上传图片失败"];
+            return;
+        }
+        self->uploadImagePath = backImageUrl;
 
         [YLNetworkInterface saveComplaintUserId:[YLUserDefault userDefault].t_id coverUserId:self->_godId comment:self->reportContent img:self->uploadImagePath block:^(BOOL isSuccess) {
             [self->loadingView removeFromSuperview];

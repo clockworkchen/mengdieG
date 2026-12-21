@@ -7,17 +7,12 @@
 //
 
 #import "YLUploadImageExtension.h"
-#import <QCloudCore/QCloudCore.h>
-#import <QCloudCOSXML/QCloudCOSXML.h>
-#import "ZYTimeStamp.h"
-#import "JChatConstants.h"
 #import "YLR2Uploader.h"
+#import <SVProgressHUD.h>
 
 @interface YLUploadImageExtension ()
 
 @property (nonatomic ,strong) YLUploadImageFinish uplodBlock;
-@property (nonatomic, strong) QCloudCOSXMLUploadObjectRequest* uploadRequest;
-@property (nonatomic, strong) NSData* uploadResumeData;
 
 @end
 
@@ -52,43 +47,15 @@
             weakSelf.uplodBlock(fileUrl);
         }
     } failure:^(NSString *message) {
-        NSLog(@"R2 图片上传不可用，回退腾讯云 COS: %@", message);
-        [weakSelf uploadImageByCOSAtPath:tempPath];
-    }];
-}
-
-- (void)uploadImageByCOSAtPath:(NSString *)tempPath
-{
-    QCloudCOSXMLUploadObjectRequest* upload = [QCloudCOSXMLUploadObjectRequest new];
-    upload.body = [NSURL fileURLWithPath:tempPath];
-    upload.bucket = bascicTecentCloud_bucket;
-
-    NSString *timeStamp =  [ZYTimeStamp getTimestampFromTime];
-    int x = arc4random() % 10000;
-    upload.object = [NSString stringWithFormat:@"%@%d.jpg", timeStamp, x];
-    [self uploadFileByRequest:upload tempPath:tempPath];
-}
-
-- (void)uploadFileByRequest:(QCloudCOSXMLUploadObjectRequest*)upload tempPath:(NSString *)tempPath
-{
-    _uploadRequest = upload;
-    __weak typeof(self) weakSelf = self;
-    [upload setFinishBlock:^(QCloudUploadObjectResult *result, NSError * error) {
-        weakSelf.uploadRequest = nil;
         [[NSFileManager defaultManager] removeItemAtPath:tempPath error:nil];
+        NSLog(@"R2 图片上传失败: %@", message);
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (error) {
-                NSLog(@"COS 图片上传失败: %@", error);
-            } else {
-                NSMutableDictionary *dic = (NSMutableDictionary *)[result qcloud_modelToJSONObject];
-                if (weakSelf.uplodBlock) {
-                    weakSelf.uplodBlock(dic[@"Location"]);
-                }
+            [SVProgressHUD showInfoWithStatus:message.length > 0 ? message : @"上传失败"];
+            if (weakSelf.uplodBlock) {
+                weakSelf.uplodBlock(@"");
             }
         });
     }];
-
-    [[QCloudCOSTransferMangerService defaultCOSTransferManager] UploadObject:upload];
 }
 
 #pragma mark ---- 上传多张照片

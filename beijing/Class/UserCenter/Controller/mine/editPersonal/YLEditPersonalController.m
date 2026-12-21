@@ -203,6 +203,9 @@ typedef enum {
 - (void)uploadImage:(UIImage *)image {
     [SVProgressHUD showWithStatus:@"努力加载中..."];
     [[YLUploadImageExtension shareInstance] uploadImage:image uplodImageblock:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0) {
+            return;
+        }
         [self postDataWithDiscoverImage:backImageUrl];
     }];
 }
@@ -623,6 +626,9 @@ typedef enum {
 - (void)uploadHeadImage:(UIImage *)headImage view:(UIView *)view
 {
     [[YLUploadImageExtension shareInstance] uploadImage:self->headUploadImg uplodImageblock:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0) {
+            return;
+        }
         [view removeFromSuperview];
         [self->editDic setValue:backImageUrl forKey:@"t_handImg"];
         

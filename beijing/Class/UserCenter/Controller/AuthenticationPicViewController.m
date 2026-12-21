@@ -126,6 +126,9 @@ typedef enum {
     [SVProgressHUD show];
     [[YLUploadImageExtension shareInstance] uploadImage:image uplodImageblock:^(NSString *backImageUrl) {
         [SVProgressHUD dismiss];
+        if (backImageUrl.length == 0) {
+            return;
+        }
         if (self.picType == PicTypeFront) {
             self.frontImageView.image = image;
             self.frontImageUrl = backImageUrl;

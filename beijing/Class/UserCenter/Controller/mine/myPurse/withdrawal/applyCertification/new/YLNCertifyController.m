@@ -168,6 +168,10 @@ typedef enum
     
     
     [[YLUploadImageExtension shareInstance] uploadImage:ncertifyView.pictureImgView.image uplodImageblock:^(NSString *backImageUrl) {
+        if (backImageUrl.length == 0) {
+            [SVProgressHUD dismiss];
+            return;
+        }
         self->myPicturePath = backImageUrl;
         
         [YLNetworkInterface submitNewIdentificationData:[YLUserDefault userDefault].t_id t_weixin:[NSString stringWithFormat:@"%@", self->ncertifyView.wechatTF.text] t_user_photo:self->myPicturePath block:^(BOOL isSuccess) {

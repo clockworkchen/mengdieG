@@ -488,7 +488,7 @@ AgoraRtcEngineDelegate
     }
 }
 
-// 上传录音文件：优先 R2 预签名直传，失败后回退腾讯云 COS
+// 上传录音文件：只走 R2 预签名直传，失败不回退
 - (void)uploadRecordToTXY {
     if (_recordingPath.length == 0 || _recordingPath == nil) {
         return;
@@ -497,25 +497,8 @@ AgoraRtcEngineDelegate
     [YLR2Uploader uploadFileAtPath:_recordingPath fileType:@"audio" success:^(NSString *fileUrl) {
         [weakSelf uploadRecordWithUrl:fileUrl];
     } failure:^(NSString *message) {
-        NSLog(@"R2 录音上传不可用，回退腾讯云 COS: %@", message);
-        [weakSelf uploadRecordByCOS];
+        NSLog(@"R2 录音上传失败: %@", message);
     }];
-}
-
-- (void)uploadRecordByCOS {
-    QCloudCOSXMLUploadObjectRequest* put = [QCloudCOSXMLUploadObjectRequest new];
-    put.object = [self.beginTime stringByAppendingString:@".mp3"];
-    put.bucket = bascicTecentCloud_bucket;
-    put.body = [NSURL fileURLWithPath:_recordingPath];
-    [put setFinishBlock:^(QCloudUploadObjectResult *result, NSError *error) {
-        if (nil == error) {
-            NSMutableDictionary *dic = (NSMutableDictionary *)[result qcloud_modelToJSONObject];
-            [self uploadRecordWithUrl:dic[@"Location"]];
-        } else {
-            NSLog(@"___error:%@", error);
-        }
-    }];
-    [[QCloudCOSTransferMangerService defaultCOSTransferManager] UploadObject:put];
 }
 
 - (void)uploadRecordWithUrl:(NSString *)recordUrl {
