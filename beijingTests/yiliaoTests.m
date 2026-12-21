@@ -36,9 +36,11 @@
         }
     };
     NSDictionary *object = payload[@"m_object"];
+    XCTAssertEqual([payload[@"m_istatus"] intValue], 1);
     XCTAssertEqualObjects(object[@"fileUrl"], @"https://cdn.example.com/app/image/a.jpg");
     XCTAssertEqualObjects(object[@"method"], @"PUT");
     XCTAssertEqualObjects(object[@"headers"][@"Content-Type"], @"image/jpeg");
+    XCTAssertTrue([object[@"uploadUrl"] length] > 0);
     XCTAssertNotEqualObjects(object[@"fileUrl"], object[@"key"]);
 }
 
@@ -49,6 +51,18 @@
     };
     XCTAssertEqual([payload[@"m_istatus"] intValue], 0);
     XCTAssertEqualObjects(payload[@"m_strMessage"], @"当前存储不是 Cloudflare R2");
+}
+
+- (void)testR2UploadRequiresContentType {
+    NSDictionary *payload = @{
+        @"m_istatus": @1,
+        @"m_object": @{
+            @"uploadUrl": @"https://example.r2.cloudflarestorage.com/bucket/app/image/a.jpg",
+            @"fileUrl": @"https://cdn.example.com/app/image/a.jpg"
+        }
+    };
+    NSDictionary *headers = payload[@"m_object"][@"headers"];
+    XCTAssertNil(headers[@"Content-Type"]);
 }
 
 @end

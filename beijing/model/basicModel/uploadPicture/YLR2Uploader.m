@@ -6,8 +6,67 @@
 #import "YLR2Uploader.h"
 #import "APIManager.h"
 #import "DefineConstants.h"
+#import "YLUserDefault.h"
 
 @implementation YLR2UploadTicket
+@end
+
+static NSMutableSet<NSURLSession *> *YLR2InflightSessions(void)
+{
+    static NSMutableSet<NSURLSession *> *sessions;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        sessions = [NSMutableSet set];
+    });
+    return sessions;
+}
+
+@interface YLR2UploadSessionDelegate : NSObject <NSURLSessionTaskDelegate, NSURLSessionDataDelegate>
+@property (nonatomic, copy) YLR2UploadProgress progress;
+@property (nonatomic, copy) void (^completion)(NSData *data, NSURLResponse *response, NSError *error);
+@property (nonatomic, strong) NSMutableData *responseData;
+@end
+
+@implementation YLR2UploadSessionDelegate
+
+- (instancetype)init
+{
+    self = [super init];
+    if (self) {
+        _responseData = [NSMutableData data];
+    }
+    return self;
+}
+
+- (void)URLSession:(NSURLSession *)session
+              task:(NSURLSessionTask *)task
+   didSendBodyData:(int64_t)bytesSent
+    totalBytesSent:(int64_t)totalBytesSent
+totalBytesExpectedToSend:(int64_t)totalBytesExpectedToSend
+{
+    if (self.progress) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self.progress(totalBytesSent, totalBytesExpectedToSend);
+        });
+    }
+}
+
+- (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)dataTask didReceiveData:(NSData *)data
+{
+    [self.responseData appendData:data];
+}
+
+- (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error
+{
+    if (self.completion) {
+        self.completion(self.responseData, task.response, error);
+    }
+    [session finishTasksAndInvalidate];
+    @synchronized (YLR2InflightSessions()) {
+        [YLR2InflightSessions() removeObject:session];
+    }
+}
+
 @end
 
 @implementation YLR2Uploader
@@ -32,10 +91,16 @@
     }
 
     int status = [[NSString stringWithFormat:@"%@", response[@"m_istatus"] ?: @"0"] intValue];
+    if (status == 0) {
+        if (errorMessage) {
+            *errorMessage = @"存储服务未就绪";
+        }
+        return nil;
+    }
     if (status != 1) {
         NSString *message = [NSString stringWithFormat:@"%@", response[@"m_strMessage"] ?: @""];
         if (message.length == 0 || [message isEqualToString:@"(null)"]) {
-            message = @"存储服务未就绪";
+            message = @"获取上传地址失败";
         }
         if (errorMessage) {
             *errorMessage = message;
@@ -54,10 +119,21 @@
     NSDictionary *payload = (NSDictionary *)object;
     NSString *uploadUrl = [NSString stringWithFormat:@"%@", payload[@"uploadUrl"] ?: @""];
     NSString *fileUrl = [NSString stringWithFormat:@"%@", payload[@"fileUrl"] ?: @""];
+    NSString *contentType = nil;
+    if ([payload[@"headers"] isKindOfClass:[NSDictionary class]]) {
+        NSDictionary *headers = payload[@"headers"];
+        for (NSString *key in headers) {
+            if ([key caseInsensitiveCompare:@"Content-Type"] == NSOrderedSame) {
+                contentType = [NSString stringWithFormat:@"%@", headers[key]];
+                break;
+            }
+        }
+    }
     if (uploadUrl.length == 0 || [uploadUrl isEqualToString:@"(null)"] ||
-        fileUrl.length == 0 || [fileUrl isEqualToString:@"(null)"]) {
+        fileUrl.length == 0 || [fileUrl isEqualToString:@"(null)"] ||
+        contentType.length == 0 || [contentType isEqualToString:@"(null)"]) {
         if (errorMessage) {
-            *errorMessage = @"存储服务未就绪";
+            *errorMessage = @"获取上传地址失败";
         }
         return nil;
     }
@@ -151,12 +227,21 @@
     }
 
     NSString *fileExt = [self fileExtensionFromName:filePath];
+    if (fileExt.length == 0) {
+        if (failure) {
+            failure(@"不支持的文件类型");
+        }
+        return;
+    }
     NSString *urlStr = [NSString stringWithFormat:@"%@%@", INTERFACEADDRESS, @"/app/getUploadUrl.html"];
-    NSDictionary *param = @{
+    NSMutableDictionary *param = [@{
         @"fileType": fileType ?: @"",
-        @"fileExt": fileExt ?: @"",
+        @"fileExt": fileExt,
         @"fileSize": @(fileSize)
-    };
+    } mutableCopy];
+    if ([YLUserDefault userDefault].t_id > 0) {
+        param[@"userId"] = @([YLUserDefault userDefault].t_id);
+    }
 
     [APIManager requestWithChatPath:urlStr Param:param success:^(id dataBody) {
         NSString *errorMessage = nil;
@@ -182,8 +267,9 @@
               success:(YLR2UploadSuccess)success
               failure:(YLR2UploadFailure)failure
 {
-    NSData *data = [NSData dataWithContentsOfFile:filePath];
-    if (data.length == 0) {
+    NSDictionary *attrs = [[NSFileManager defaultManager] attributesOfItemAtPath:filePath error:nil];
+    unsigned long long fileSize = [attrs fileSize];
+    if (fileSize == 0) {
         if (failure) {
             failure(@"文件不存在");
         }
@@ -193,29 +279,30 @@
     NSString *ext = [self fileExtensionFromName:filePath];
     NSString *contentType = [self contentTypeForExtension:ext fileType:fileType headers:ticket.headers];
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:ticket.uploadUrl]];
-    request.HTTPMethod = ticket.method.length > 0 ? ticket.method : @"PUT";
+    request.HTTPMethod = @"PUT";
     request.timeoutInterval = 120;
     [request setValue:contentType forHTTPHeaderField:@"Content-Type"];
-    [request setValue:[NSString stringWithFormat:@"%lu", (unsigned long)data.length] forHTTPHeaderField:@"Content-Length"];
-    request.HTTPBody = data;
+    [request setValue:[NSString stringWithFormat:@"%llu", fileSize] forHTTPHeaderField:@"Content-Length"];
 
     NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
     config.timeoutIntervalForRequest = 120;
     config.timeoutIntervalForResource = 180;
-    NSURLSession *session = [NSURLSession sessionWithConfiguration:config];
-    NSURLSessionDataTask *task = [session dataTaskWithRequest:request completionHandler:^(NSData *responseData, NSURLResponse *response, NSError *error) {
+    YLR2UploadSessionDelegate *delegate = [YLR2UploadSessionDelegate new];
+    delegate.progress = progress;
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:delegate delegateQueue:nil];
+    @synchronized (YLR2InflightSessions()) {
+        [YLR2InflightSessions() addObject:session];
+    }
+    delegate.completion = ^(NSData *responseData, NSURLResponse *response, NSError *error) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (progress) {
-                progress((long long)data.length, (long long)data.length);
-            }
             if (error) {
                 if (failure) {
                     failure(error.localizedDescription ?: @"上传失败");
                 }
                 return;
             }
-            if (http.statusCode < 200 || http.statusCode >= 300) {
+            if (http.statusCode != 200) {
                 if (failure) {
                     failure([NSString stringWithFormat:@"上传失败(%ld)", (long)http.statusCode]);
                 }
@@ -225,8 +312,8 @@
                 success(ticket.fileUrl);
             }
         });
-        [session finishTasksAndInvalidate];
-    }];
+    };
+    NSURLSessionUploadTask *task = [session uploadTaskWithRequest:request fromFile:[NSURL fileURLWithPath:filePath]];
     [task resume];
 }
 
