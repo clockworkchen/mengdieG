@@ -123,43 +123,14 @@ static NSData *base64_decode(NSString *str){
 		return nil;
 	}
 
-	//a tag to read/write keychain storage
-	NSString *tag = @"RSAUtil_PubKey";
-	NSData *d_tag = [NSData dataWithBytes:[tag UTF8String] length:[tag length]];
-	
-	// Delete any old lingering key with the same tag
-	NSMutableDictionary *publicKey = [[NSMutableDictionary alloc] init];
-	[publicKey setObject:(__bridge id) kSecClassKey forKey:(__bridge id)kSecClass];
-	[publicKey setObject:(__bridge id) kSecAttrKeyTypeRSA forKey:(__bridge id)kSecAttrKeyType];
-	[publicKey setObject:d_tag forKey:(__bridge id)kSecAttrApplicationTag];
-	SecItemDelete((__bridge CFDictionaryRef)publicKey);
-	
-	// Add persistent version of the key to system keychain
-	[publicKey setObject:data forKey:(__bridge id)kSecValueData];
-	[publicKey setObject:(__bridge id) kSecAttrKeyClassPublic forKey:(__bridge id)
-	 kSecAttrKeyClass];
-	[publicKey setObject:[NSNumber numberWithBool:YES] forKey:(__bridge id)
-	 kSecReturnPersistentRef];
-	
-	CFTypeRef persistKey = nil;
-	OSStatus status = SecItemAdd((__bridge CFDictionaryRef)publicKey, &persistKey);
-	if (persistKey != nil){
-		CFRelease(persistKey);
-	}
-	if ((status != noErr) && (status != errSecDuplicateItem)) {
-		return nil;
-	}
-
-	[publicKey removeObjectForKey:(__bridge id)kSecValueData];
-	[publicKey removeObjectForKey:(__bridge id)kSecReturnPersistentRef];
-	[publicKey setObject:[NSNumber numberWithBool:YES] forKey:(__bridge id)kSecReturnRef];
-	[publicKey setObject:(__bridge id) kSecAttrKeyTypeRSA forKey:(__bridge id)kSecAttrKeyType];
-	
-	// Now fetch the SecKeyRef version of the key
-	SecKeyRef keyRef = nil;
-	status = SecItemCopyMatching((__bridge CFDictionaryRef)publicKey, (CFTypeRef *)&keyRef);
-	if(status != noErr){
-		return nil;
+	NSDictionary *attrs = @{
+		(__bridge id)kSecAttrKeyType: (__bridge id)kSecAttrKeyTypeRSA,
+		(__bridge id)kSecAttrKeyClass: (__bridge id)kSecAttrKeyClassPublic
+	};
+	CFErrorRef error = NULL;
+	SecKeyRef keyRef = SecKeyCreateWithData((__bridge CFDataRef)data, (__bridge CFDictionaryRef)attrs, &error);
+	if (error != NULL) {
+		CFRelease(error);
 	}
 	return keyRef;
 }
@@ -249,6 +220,22 @@ static NSData *base64_decode(NSString *str){
 		size_t data_len = srclen - idx;
 		if(data_len > src_block_size){
 			data_len = src_block_size;
+		}
+
+		if (!isSign) {
+			CFErrorRef error = NULL;
+			NSData *chunk = [NSData dataWithBytes:srcbuf + idx length:data_len];
+			CFDataRef encrypted = SecKeyCreateEncryptedData(keyRef, kSecKeyAlgorithmRSAEncryptionPKCS1, (__bridge CFDataRef)chunk, &error);
+			if (encrypted == NULL) {
+				if (error != NULL) {
+					CFRelease(error);
+				}
+				ret = nil;
+				break;
+			}
+			[ret appendData:(__bridge NSData *)encrypted];
+			CFRelease(encrypted);
+			continue;
 		}
 		
 		size_t outlen = block_size;
