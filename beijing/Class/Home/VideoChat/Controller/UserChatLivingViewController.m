@@ -96,6 +96,7 @@ AgoraRtcEngineDelegate
 @property (nonatomic, strong) PulpShadeView *otherShade;
 
 @property (nonatomic, strong) FUCameraManager *cameraManager;
+@property (nonatomic, assign) BOOL endingCall;
 
 @end
 
@@ -434,6 +435,10 @@ AgoraRtcEngineDelegate
 }
 
 - (void)clickedLivingViewEndBtn {
+    if (self.endingCall) {
+        return;
+    }
+    self.endingCall = YES;
     [LXTAlertView dismiss:^{
         [[NSNotificationCenter defaultCenter] removeObserver:self];
         if (self.matchTimer) {
@@ -446,10 +451,10 @@ AgoraRtcEngineDelegate
         [YLUserDefault saveAppOnBack:NO roomId:self.roomId socketOnLine:NO];
         [YLNetworkInterface breakLinkRoomId:self.roomId];
         
-        [self.cameraManager stopCapture];
         if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
             [[YLZegoRTC shared] leaveRoom];
         } else {
+            [self.cameraManager stopCapture];
             [[AgoraManager shareManager] leaveChannel];
         }
                 
@@ -859,6 +864,18 @@ AgoraRtcEngineDelegate
 
 #pragma mark - agora
 - (void)joinChannel {
+    if (![[YLZegoSession shared] hasProviderForRoom:self.roomId]) {
+        __weak typeof(self) weakSelf = self;
+        [[YLZegoSession shared] resolveRoom:self.roomId peerId:self.anthorId chatType:1 done:^(BOOL resolved, BOOL zego) {
+            if (!resolved) {
+                [SVProgressHUD showInfoWithStatus:@"通话状态获取失败"];
+                [weakSelf clickedLivingViewEndBtn];
+                return;
+            }
+            [weakSelf joinChannel];
+        }];
+        return;
+    }
     if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
         __weak typeof(self) weakSelf = self;
         [YLZegoRTC shared].delegate = (id<YLZegoRTCDelegate>)self;
@@ -912,7 +929,7 @@ AgoraRtcEngineDelegate
         [_chatLiveOtherCallMeView.player.playerView removeFromSuperview];
     }
     
-    if (_isMeCallOther) {
+    if (_isMeCallOther && ![[YLZegoSession shared] roomUsesZego:self.roomId]) {
         [self beginTimer];
     }
     

@@ -229,9 +229,28 @@
     return image;
 }
 
++ (NSDictionary *)propertyListDictionary:(NSDictionary *)dic
+{
+    NSMutableDictionary *clean = [NSMutableDictionary dictionary];
+    [dic enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
+        if (![key isKindOfClass:[NSString class]] || obj == nil || obj == [NSNull null]) {
+            return;
+        }
+        if ([obj isKindOfClass:[NSDictionary class]]) {
+            clean[key] = [self propertyListDictionary:obj];
+        } else if ([obj isKindOfClass:[NSString class]] || [obj isKindOfClass:[NSNumber class]] || [obj isKindOfClass:[NSData class]] || [obj isKindOfClass:[NSDate class]]) {
+            clean[key] = obj;
+        } else {
+            clean[key] = [NSString stringWithFormat:@"%@", obj];
+        }
+    }];
+    return clean;
+}
+
 + (void)saveDic:(NSDictionary *)dic
 {
-    [[NSUserDefaults standardUserDefaults] setObject:dic forKey:@"videochatSocketNoti"];
+    NSDictionary *safe = [dic isKindOfClass:[NSDictionary class]] ? [self propertyListDictionary:dic] : @{};
+    [[NSUserDefaults standardUserDefaults] setObject:safe forKey:@"videochatSocketNoti"];
 }
 
 + (void)saveQQCustomer:(NSString *)qqNum

@@ -1,5 +1,6 @@
 #import "YLZegoRTC.h"
 #import "YLZegoSession.h"
+#import <TargetConditionals.h>
 #import <ZegoExpressEngine/ZegoExpressEngine.h>
 
 @interface YLZegoRTC () <ZegoEventHandler>
@@ -35,6 +36,13 @@
     profile.appID = appId;
     profile.scenario = ZegoScenarioStandardVideoCall;
     [ZegoExpressEngine createEngineWithProfile:profile eventHandler:self];
+#if TARGET_OS_SIMULATOR
+    ZegoCustomAudioConfig *audioConfig = [ZegoCustomAudioConfig new];
+    audioConfig.sourceType = ZegoAudioSourceTypeCustom;
+    [[ZegoExpressEngine sharedEngine] enableCustomAudioIO:YES config:audioConfig];
+    [[ZegoExpressEngine sharedEngine] enableAudioCaptureDevice:NO];
+    [[ZegoExpressEngine sharedEngine] muteAllPlayStreamAudio:YES];
+#endif
     self.appId = appId;
     self.engineReady = YES;
 }
@@ -71,21 +79,31 @@
             config.token = token;
             config.isUserStatusNotify = YES;
             [[ZegoExpressEngine sharedEngine] loginRoom:rtcRoom user:user config:config callback:^(int errorCode, NSDictionary *extendedData) {
+                NSLog(@"zego loginRoom room=%@ user=%@ code=%d", rtcRoom, userId, errorCode);
                 if (errorCode != 0) {
                     if (fail) fail([NSString stringWithFormat:@"ZEGO 进房失败 %d", errorCode]);
                     return;
                 }
                 ZegoExpressEngine *engine = [ZegoExpressEngine sharedEngine];
+#if TARGET_OS_SIMULATOR
+                // Simulator RemoteIO init can abort both clients with an audio RPC timeout.
+                [engine enableAudioCaptureDevice:NO];
+                [engine mutePublishStreamAudio:YES];
+#else
+                [engine mutePublishStreamAudio:NO];
+#endif
                 [engine enableCamera:isVideo];
                 [engine mutePublishStreamVideo:!isVideo];
-                [engine mutePublishStreamAudio:NO];
                 if (isVideo && localView) {
                     ZegoCanvas *canvas = [ZegoCanvas canvasWithView:localView];
                     canvas.viewMode = ZegoViewModeAspectFill;
                     [engine startPreview:canvas];
                 }
                 [engine startPublishingStream:streamId];
+#if !TARGET_OS_SIMULATOR
                 [engine setAudioRouteToSpeaker:YES];
+#endif
+                NSLog(@"zego publishing stream=%@", streamId);
                 if (success) success();
             }];
         }];
@@ -99,6 +117,9 @@
     }
     ZegoCanvas *canvas = self.video && remoteView ? [ZegoCanvas canvasWithView:remoteView] : nil;
     canvas.viewMode = ZegoViewModeAspectFill;
+#if TARGET_OS_SIMULATOR
+    [[ZegoExpressEngine sharedEngine] mutePlayStreamAudio:YES streamID:self.remoteStreamId];
+#endif
     [[ZegoExpressEngine sharedEngine] startPlayingStream:self.remoteStreamId canvas:canvas];
 }
 
@@ -140,6 +161,7 @@
             continue;
         }
         if (updateType == ZegoUpdateTypeAdd) {
+            NSLog(@"zego remote stream %@", stream.streamID);
             self.remoteStreamId = stream.streamID;
             [self attachRemoteView:self.remoteView];
             if ([self.delegate respondsToSelector:@selector(zegoRemoteUserJoined:)]) {

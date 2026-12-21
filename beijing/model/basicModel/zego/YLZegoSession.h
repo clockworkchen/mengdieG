@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)startCapabilityReports;
 - (void)stopCapabilityReports;
 - (void)rememberRoom:(int)roomId provider:(NSString *)provider peerId:(int)peerId chatType:(int)chatType;
+- (BOOL)hasProviderForRoom:(int)roomId;
+- (void)resolveRoom:(int)roomId peerId:(int)peerId chatType:(int)chatType done:(void (^)(BOOL resolved, BOOL zego))done;
 - (BOOL)roomUsesZego:(int)roomId;
 - (void)queryRoomState:(int)roomId done:(void (^)(NSDictionary * _Nullable state))done;
 - (void)fetchRoomSign:(int)roomId done:(void (^)(NSDictionary * _Nullable sign))done;

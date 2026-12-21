@@ -107,6 +107,31 @@
     self.activeProvider = self.providers[@(roomId)];
 }
 
+- (BOOL)hasProviderForRoom:(int)roomId {
+    return [self.providers[@(roomId)] length] > 0;
+}
+
+- (void)resolveRoom:(int)roomId peerId:(int)peerId chatType:(int)chatType done:(void (^)(BOOL, BOOL))done {
+    if ([self hasProviderForRoom:roomId]) {
+        if (done) done(YES, [self roomUsesZego:roomId]);
+        return;
+    }
+    [self queryRoomState:roomId done:^(NSDictionary *state) {
+        NSString *provider = [NSString stringWithFormat:@"%@", state[@"provider"] ?: @""];
+        if (state == nil || provider.length == 0 || [provider isEqualToString:@"(null)"]) {
+            if (done) done(NO, NO);
+            return;
+        }
+        int resolvedChatType = chatType;
+        if (state[@"chatType"]) {
+            resolvedChatType = [state[@"chatType"] intValue];
+        }
+        [self rememberRoom:roomId provider:provider peerId:peerId chatType:resolvedChatType];
+        NSLog(@"rtc room %d provider=%@", roomId, provider);
+        if (done) done(YES, [provider isEqualToString:@"zego"]);
+    }];
+}
+
 - (BOOL)roomUsesZego:(int)roomId {
     NSString *provider = self.providers[@(roomId)] ?: self.activeProvider;
     return [provider isEqualToString:@"zego"];

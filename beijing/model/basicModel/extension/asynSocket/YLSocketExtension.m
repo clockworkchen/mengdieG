@@ -210,8 +210,6 @@
                 if ([dic allKeys].count != 0) {
                     int roomId = [dic[@"roomId"] intValue];
                     [[NSUserDefaults standardUserDefaults] setObject:@"NO" forKey:@"ISJIEDAN"];
-                    [[YLAudioPlay shareInstance] callPlay];
-                    [[YLAudioPlay shareInstance] startAlertSound];
                     
                     [self performSelector:@selector(stopVideoPlayer) withObject:nil afterDelay:29.0f];
                     
@@ -257,11 +255,15 @@
                                 NSLog(@"______bug测试-socket-3333333333333333");
                                 [self curControllerPresentVC:dic];
                             }
+                            [[YLAudioPlay shareInstance] callPlay];
+                            [[YLAudioPlay shareInstance] startAlertSound];
 
                         }else{
                             //后台
                             [YLUserDefault saveAppOnBack:YES roomId:roomId socketOnLine:YES];
                             [self addlocalNotificationForNewVersion:@"有视频电话"];
+                            [[YLAudioPlay shareInstance] callPlay];
+                            [[YLAudioPlay shareInstance] startAlertSound];
                         }
                     }
                 }
@@ -313,8 +315,6 @@
                     [YLUserDefault saveDic:mutDic];
                     
                     [[NSUserDefaults standardUserDefaults] setObject:@"NO" forKey:@"ISJIEDAN"];
-                    [[YLAudioPlay shareInstance] callPlay];
-                    [[YLAudioPlay shareInstance] startAlertSound];
                     
                     [self performSelector:@selector(stopVideoPlayer) withObject:nil afterDelay:29.0f];
                     
@@ -338,10 +338,14 @@
                                 NSLog(@"______bug测试-socket-5555555555555555");
                                 [self curControllerPresentVC:dic];
                             }
+                            [[YLAudioPlay shareInstance] callPlay];
+                            [[YLAudioPlay shareInstance] startAlertSound];
                             
                         }else{
                             //后台
                             [YLUserDefault saveAppOnBack:YES roomId:roomId socketOnLine:YES];
+                            [[YLAudioPlay shareInstance] callPlay];
+                            [[YLAudioPlay shareInstance] startAlertSound];
                             [self addlocalNotificationForNewVersion:@"有视频电话"];
                         }
                     }
@@ -551,6 +555,7 @@
             vc.roomId   = [dic[@"roomId"] intValue];
             vc.userId = [dic[@"connectUserId"] intValue];
             vc.isMeCallOther = NO;
+            [[YLZegoSession shared] resolveRoom:vc.roomId peerId:vc.userId chatType:[dic[@"chatType"] intValue] ?: 1 done:nil];
             UINavigationController *navi = [[UINavigationController alloc] initWithRootViewController:vc];
             navi.modalPresentationStyle = UIModalPresentationFullScreen;
             [controller presentViewController:navi animated:YES completion:nil];
@@ -562,6 +567,7 @@
             vc.roomId   = [dic[@"roomId"] intValue];
             vc.anthorId = [dic[@"connectUserId"] intValue];
             vc.isMeCallOther = NO;
+            [[YLZegoSession shared] resolveRoom:vc.roomId peerId:vc.anthorId chatType:[dic[@"chatType"] intValue] ?: 1 done:nil];
             UINavigationController *navi = [[UINavigationController alloc] initWithRootViewController:vc];
             navi.modalPresentationStyle = UIModalPresentationFullScreen;
             [controller presentViewController:navi animated:YES completion:nil];

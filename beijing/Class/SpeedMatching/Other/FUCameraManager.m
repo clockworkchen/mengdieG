@@ -26,7 +26,7 @@
 }
 
 - (void)stopCapture {
-    [self.mCamera stopCapture];
+    [_mCamera stopCapture];
 }
 
 - (void)switchCamera {

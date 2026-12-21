@@ -93,6 +93,7 @@ AgoraRtcEngineDelegate
 
 
 @property (nonatomic, strong) FUCameraManager *cameraManager;
+@property (nonatomic, assign) BOOL endingCall;
 
 // 关闭用户视图
 @property (nonatomic, strong) UIImageView *closeUserShade;
@@ -370,6 +371,10 @@ AgoraRtcEngineDelegate
 }
 
 - (void)clickedLivingViewEndBtn {
+    if (self.endingCall) {
+        return;
+    }
+    self.endingCall = YES;
     [LXTAlertView dismiss:^{
         [[NSNotificationCenter defaultCenter] removeObserver:self];
         
@@ -384,10 +389,10 @@ AgoraRtcEngineDelegate
         [YLUserDefault saveAppOnBack:NO roomId:self.roomId socketOnLine:NO];
         [YLNetworkInterface breakLinkRoomId:self.roomId];
         
-        [self.cameraManager stopCapture];
         if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
             [[YLZegoRTC shared] leaveRoom];
         } else {
+            [self.cameraManager stopCapture];
             [[AgoraManager shareManager] leaveChannel];
         }
         
@@ -406,7 +411,29 @@ AgoraRtcEngineDelegate
 }
 
 - (void)clickedLivingViewChatBtn {
-    [self joinChannel];
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] resolveRoom:self.roomId peerId:self.userId chatType:1 done:^(BOOL resolved, BOOL zego) {
+        if (!resolved) {
+            [SVProgressHUD showInfoWithStatus:@"通话状态获取失败"];
+            return;
+        }
+        if (!zego) {
+            [weakSelf joinChannel];
+            return;
+        }
+        [YLNetworkInterface videoCharBeginTimingAnthorId:[YLUserDefault userDefault].t_id userId:weakSelf.userId roomId:weakSelf.roomId chatType:1 block:^(int code) {
+            NSLog(@"anchor beginTiming code=%d room=%d", code, weakSelf.roomId);
+            if (code == 1) {
+                [weakSelf joinChannel];
+            } else if (code == -1) {
+                [SVProgressHUD showInfoWithStatus:@"对方余额不足"];
+                [weakSelf clickedLivingViewEndBtn];
+            } else {
+                [SVProgressHUD showInfoWithStatus:@"接听失败"];
+                [weakSelf clickedLivingViewEndBtn];
+            }
+        }];
+    }];
 }
 
 - (void)clickedLivingViewChangeBtn {
@@ -770,6 +797,18 @@ AgoraRtcEngineDelegate
 
 #pragma mark - agora
 - (void)joinChannel {
+    if (![[YLZegoSession shared] hasProviderForRoom:self.roomId]) {
+        __weak typeof(self) weakSelf = self;
+        [[YLZegoSession shared] resolveRoom:self.roomId peerId:self.userId chatType:1 done:^(BOOL resolved, BOOL zego) {
+            if (!resolved) {
+                [SVProgressHUD showInfoWithStatus:@"通话状态获取失败"];
+                [weakSelf clickedLivingViewEndBtn];
+                return;
+            }
+            [weakSelf joinChannel];
+        }];
+        return;
+    }
     if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
         __weak typeof(self) weakSelf = self;
         [YLZegoRTC shared].delegate = (id<YLZegoRTCDelegate>)self;
