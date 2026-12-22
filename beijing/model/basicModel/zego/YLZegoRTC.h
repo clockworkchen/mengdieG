@@ -21,10 +21,18 @@ NS_ASSUME_NONNULL_BEGIN
       remoteView:(UIView * _Nullable)remoteView
          success:(void (^)(void))success
             fail:(void (^)(NSString *message))fail;
+- (void)joinMansionRoom:(int)roomId
+                isVideo:(BOOL)isVideo
+              localView:(UIView * _Nullable)localView
+                success:(void (^)(void))success
+                   fail:(void (^)(NSString *message))fail;
 - (void)attachRemoteView:(UIView *)remoteView;
+- (void)playRemoteUser:(NSString *)userId view:(UIView * _Nullable)view;
 - (void)muteLocalAudio:(BOOL)mute;
+- (void)muteRemoteUser:(NSString *)userId mute:(BOOL)mute;
 - (void)muteLocalVideo:(BOOL)mute;
 - (void)setSpeaker:(BOOL)speaker;
+- (void)switchCamera;
 - (void)leaveRoom;
 
 @end

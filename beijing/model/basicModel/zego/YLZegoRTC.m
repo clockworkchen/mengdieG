@@ -11,6 +11,10 @@
 @property (nonatomic, copy) NSString *remoteStreamId;
 @property (nonatomic, weak) UIView *remoteView;
 @property (nonatomic, assign) BOOL video;
+@property (nonatomic, assign) BOOL mansion;
+@property (nonatomic, assign) BOOL frontCamera;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *streamByUser;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, UIView *> *viewByUser;
 @end
 
 @implementation YLZegoRTC
@@ -20,6 +24,9 @@
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         rtc = [YLZegoRTC new];
+        rtc.streamByUser = [NSMutableDictionary dictionary];
+        rtc.viewByUser = [NSMutableDictionary dictionary];
+        rtc.frontCamera = YES;
     });
     return rtc;
 }
@@ -48,6 +55,7 @@
 }
 
 - (void)joinRoom:(int)roomId peerId:(int)peerId isVideo:(BOOL)isVideo localView:(UIView *)localView remoteView:(UIView *)remoteView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+    self.mansion = NO;
     self.video = isVideo;
     self.remoteView = remoteView;
     __weak typeof(self) weakSelf = self;
@@ -57,56 +65,95 @@
             return;
         }
         [[YLZegoSession shared] fetchRoomSign:roomId done:^(NSDictionary *sign) {
-            if (!sign) {
-                if (fail) fail(@"ZEGO 取签失败");
-                return;
-            }
-            unsigned int appId = (unsigned int)[sign[@"appId"] unsignedIntValue];
-            NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
-            NSString *rtcRoom = [NSString stringWithFormat:@"%@", sign[@"roomId"] ?: @""];
-            NSString *userId = [NSString stringWithFormat:@"%@", sign[@"userId"] ?: @""];
-            NSString *streamId = [NSString stringWithFormat:@"%@", sign[@"streamId"] ?: @""];
-            if (appId == 0 || token.length == 0 || rtcRoom.length == 0 || streamId.length == 0) {
-                if (fail) fail(@"ZEGO 凭证不完整");
-                return;
-            }
-            [weakSelf ensureEngine:appId];
-            weakSelf.roomId = rtcRoom;
-            weakSelf.publishStreamId = streamId;
-            weakSelf.remoteStreamId = [NSString stringWithFormat:@"%@_%d", rtcRoom, peerId];
-            ZegoUser *user = [ZegoUser userWithUserID:userId];
-            ZegoRoomConfig *config = [ZegoRoomConfig defaultConfig];
-            config.token = token;
-            config.isUserStatusNotify = YES;
-            [[ZegoExpressEngine sharedEngine] loginRoom:rtcRoom user:user config:config callback:^(int errorCode, NSDictionary *extendedData) {
-                NSLog(@"zego loginRoom room=%@ user=%@ code=%d", rtcRoom, userId, errorCode);
-                if (errorCode != 0) {
-                    if (fail) fail([NSString stringWithFormat:@"ZEGO 进房失败 %d", errorCode]);
-                    return;
-                }
-                ZegoExpressEngine *engine = [ZegoExpressEngine sharedEngine];
-#if TARGET_OS_SIMULATOR
-                // Simulator RemoteIO init can abort both clients with an audio RPC timeout.
-                [engine enableAudioCaptureDevice:NO];
-                [engine mutePublishStreamAudio:YES];
-#else
-                [engine mutePublishStreamAudio:NO];
-#endif
-                [engine enableCamera:isVideo];
-                [engine mutePublishStreamVideo:!isVideo];
-                if (isVideo && localView) {
-                    ZegoCanvas *canvas = [ZegoCanvas canvasWithView:localView];
-                    canvas.viewMode = ZegoViewModeAspectFill;
-                    [engine startPreview:canvas];
-                }
-                [engine startPublishingStream:streamId];
-#if !TARGET_OS_SIMULATOR
-                [engine setAudioRouteToSpeaker:YES];
-#endif
-                NSLog(@"zego publishing stream=%@", streamId);
-                if (success) success();
-            }];
+            [weakSelf enterRoom:sign roomId:roomId peerId:peerId isVideo:isVideo localView:localView success:success fail:fail];
         }];
+    }];
+}
+
+- (void)joinMansionRoom:(int)roomId isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+    self.mansion = YES;
+    self.video = isVideo;
+    self.remoteView = nil;
+    self.remoteStreamId = nil;
+    [self.streamByUser removeAllObjects];
+    [self.viewByUser removeAllObjects];
+    [self fetchMansionSign:roomId attempt:0 isVideo:isVideo localView:localView success:success fail:fail];
+}
+
+- (void)fetchMansionSign:(int)roomId attempt:(int)attempt isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] fetchRoomSign:roomId result:^(NSDictionary *sign, NSString *message) {
+        if (sign) {
+            [weakSelf enterRoom:sign roomId:roomId peerId:0 isVideo:isVideo localView:localView success:success fail:fail];
+            return;
+        }
+        BOOL waiting = [message containsString:@"未接通"] || [message containsString:@"未找到"];
+        if (waiting && attempt < 8) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [weakSelf fetchMansionSign:roomId attempt:attempt + 1 isVideo:isVideo localView:localView success:success fail:fail];
+            });
+            return;
+        }
+        if (fail) fail(message.length ? message : @"ZEGO 取签失败");
+    }];
+}
+
+- (void)enterRoom:(NSDictionary *)sign roomId:(int)roomId peerId:(int)peerId isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+    if (!sign) {
+        if (fail) fail(@"ZEGO 取签失败");
+        return;
+    }
+    unsigned int appId = (unsigned int)[sign[@"appId"] unsignedIntValue];
+    NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
+    NSString *rtcRoom = [NSString stringWithFormat:@"%@", sign[@"roomId"] ?: @""];
+    NSString *userId = [NSString stringWithFormat:@"%@", sign[@"userId"] ?: @""];
+    NSString *streamId = [NSString stringWithFormat:@"%@", sign[@"streamId"] ?: @""];
+    if (appId == 0 || token.length == 0 || rtcRoom.length == 0 || streamId.length == 0) {
+        if (fail) fail(@"ZEGO 凭证不完整");
+        return;
+    }
+    [self ensureEngine:appId];
+    self.roomId = rtcRoom;
+    self.publishStreamId = streamId;
+    self.frontCamera = YES;
+    if (!self.mansion && peerId > 0) {
+        self.remoteStreamId = [NSString stringWithFormat:@"%@_%d", rtcRoom, peerId];
+    }
+    ZegoUser *user = [ZegoUser userWithUserID:userId];
+    ZegoRoomConfig *config = [ZegoRoomConfig defaultConfig];
+    config.token = token;
+    config.isUserStatusNotify = YES;
+    __weak typeof(self) weakSelf = self;
+    [[ZegoExpressEngine sharedEngine] loginRoom:rtcRoom user:user config:config callback:^(int errorCode, NSDictionary *extendedData) {
+        NSLog(@"zego loginRoom room=%@ user=%@ code=%d", rtcRoom, userId, errorCode);
+        if (errorCode != 0) {
+            if (fail) fail([NSString stringWithFormat:@"ZEGO 进房失败 %d", errorCode]);
+            return;
+        }
+        ZegoExpressEngine *engine = [ZegoExpressEngine sharedEngine];
+#if TARGET_OS_SIMULATOR
+        [engine enableAudioCaptureDevice:NO];
+        [engine mutePublishStreamAudio:YES];
+#else
+        [engine mutePublishStreamAudio:NO];
+#endif
+        [engine enableCamera:isVideo];
+        [engine mutePublishStreamVideo:!isVideo];
+        [engine useFrontCamera:YES];
+        if (isVideo && localView) {
+            ZegoCanvas *canvas = [ZegoCanvas canvasWithView:localView];
+            canvas.viewMode = ZegoViewModeAspectFill;
+            [engine startPreview:canvas];
+        }
+        [engine startPublishingStream:streamId];
+#if !TARGET_OS_SIMULATOR
+        [engine setAudioRouteToSpeaker:YES];
+#endif
+        NSLog(@"zego publishing stream=%@", streamId);
+        if (weakSelf.mansion) {
+            [weakSelf replayKnownRemoteUsers];
+        }
+        if (success) success();
     }];
 }
 
@@ -115,16 +162,51 @@
     if (self.remoteStreamId.length == 0) {
         return;
     }
-    ZegoCanvas *canvas = self.video && remoteView ? [ZegoCanvas canvasWithView:remoteView] : nil;
+    [self playStream:self.remoteStreamId view:self.video ? remoteView : nil];
+}
+
+- (void)playRemoteUser:(NSString *)userId view:(UIView *)view {
+    if (userId.length == 0) {
+        return;
+    }
+    if (view) {
+        self.viewByUser[userId] = view;
+    }
+    NSString *streamId = self.streamByUser[userId];
+    if (streamId.length == 0) {
+        return;
+    }
+    [self playStream:streamId view:self.video ? view : nil];
+}
+
+- (void)playStream:(NSString *)streamId view:(UIView *)view {
+    if (streamId.length == 0) {
+        return;
+    }
+    ZegoCanvas *canvas = view ? [ZegoCanvas canvasWithView:view] : nil;
     canvas.viewMode = ZegoViewModeAspectFill;
 #if TARGET_OS_SIMULATOR
-    [[ZegoExpressEngine sharedEngine] mutePlayStreamAudio:YES streamID:self.remoteStreamId];
+    [[ZegoExpressEngine sharedEngine] mutePlayStreamAudio:YES streamID:streamId];
 #endif
-    [[ZegoExpressEngine sharedEngine] startPlayingStream:self.remoteStreamId canvas:canvas];
+    [[ZegoExpressEngine sharedEngine] startPlayingStream:streamId canvas:canvas];
+}
+
+- (void)replayKnownRemoteUsers {
+    for (NSString *userId in self.streamByUser.allKeys) {
+        [self playRemoteUser:userId view:self.viewByUser[userId]];
+    }
 }
 
 - (void)muteLocalAudio:(BOOL)mute {
     [[ZegoExpressEngine sharedEngine] mutePublishStreamAudio:mute];
+}
+
+- (void)muteRemoteUser:(NSString *)userId mute:(BOOL)mute {
+    NSString *streamId = self.streamByUser[userId];
+    if (streamId.length == 0) {
+        return;
+    }
+    [[ZegoExpressEngine sharedEngine] mutePlayStreamAudio:mute streamID:streamId];
 }
 
 - (void)muteLocalVideo:(BOOL)mute {
@@ -136,16 +218,27 @@
     [[ZegoExpressEngine sharedEngine] setAudioRouteToSpeaker:speaker];
 }
 
+- (void)switchCamera {
+    self.frontCamera = !self.frontCamera;
+    [[ZegoExpressEngine sharedEngine] useFrontCamera:self.frontCamera];
+}
+
 - (void)leaveRoom {
     [[YLZegoSession shared] cancelWait];
     if (!self.engineReady) {
+        [self.streamByUser removeAllObjects];
+        [self.viewByUser removeAllObjects];
         return;
     }
     ZegoExpressEngine *engine = [ZegoExpressEngine sharedEngine];
     [engine stopPublishingStream];
     [engine stopPreview];
+    NSMutableSet *streams = [NSMutableSet setWithArray:self.streamByUser.allValues];
     if (self.remoteStreamId.length) {
-        [engine stopPlayingStream:self.remoteStreamId];
+        [streams addObject:self.remoteStreamId];
+    }
+    for (NSString *streamId in streams) {
+        [engine stopPlayingStream:streamId];
     }
     if (self.roomId.length) {
         [engine logoutRoom:self.roomId];
@@ -153,6 +246,9 @@
     self.roomId = nil;
     self.remoteStreamId = nil;
     self.publishStreamId = nil;
+    self.mansion = NO;
+    [self.streamByUser removeAllObjects];
+    [self.viewByUser removeAllObjects];
 }
 
 - (void)onRoomStreamUpdate:(ZegoUpdateType)updateType streamList:(NSArray<ZegoStream *> *)streamList extendedData:(NSDictionary *)extendedData roomID:(NSString *)roomID {
@@ -160,17 +256,28 @@
         if ([stream.streamID isEqualToString:self.publishStreamId]) {
             continue;
         }
+        NSString *userId = stream.user.userID ?: @"";
         if (updateType == ZegoUpdateTypeAdd) {
-            NSLog(@"zego remote stream %@", stream.streamID);
-            self.remoteStreamId = stream.streamID;
-            [self attachRemoteView:self.remoteView];
+            NSLog(@"zego remote stream %@ user=%@", stream.streamID, userId);
+            if (userId.length) {
+                self.streamByUser[userId] = stream.streamID;
+            }
+            if (self.mansion) {
+                [self playRemoteUser:userId view:self.viewByUser[userId]];
+            } else {
+                self.remoteStreamId = stream.streamID;
+                [self attachRemoteView:self.remoteView];
+            }
             if ([self.delegate respondsToSelector:@selector(zegoRemoteUserJoined:)]) {
-                [self.delegate zegoRemoteUserJoined:stream.user.userID];
+                [self.delegate zegoRemoteUserJoined:userId];
             }
         } else if (updateType == ZegoUpdateTypeDelete) {
             [[ZegoExpressEngine sharedEngine] stopPlayingStream:stream.streamID];
+            if (userId.length) {
+                [self.streamByUser removeObjectForKey:userId];
+            }
             if ([self.delegate respondsToSelector:@selector(zegoRemoteUserLeft:)]) {
-                [self.delegate zegoRemoteUserLeft:stream.user.userID];
+                [self.delegate zegoRemoteUserLeft:userId];
             }
         }
     }

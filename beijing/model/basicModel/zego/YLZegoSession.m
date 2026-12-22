@@ -148,12 +148,23 @@
 }
 
 - (void)fetchRoomSign:(int)roomId done:(void (^)(NSDictionary * _Nullable))done {
+    [self fetchRoomSign:roomId result:^(NSDictionary *sign, NSString *message) {
+        if (done) done(sign);
+    }];
+}
+
+- (void)fetchRoomSign:(int)roomId result:(void (^)(NSDictionary * _Nullable, NSString * _Nullable))done {
     int uid = [YLUserDefault userDefault].t_id;
     [APIManager requestWithChatPath:[self url:@"/app/getZegoRoomSign.html"] Param:@{@"userId": @(uid), @"roomId": @(roomId)} success:^(id dataBody) {
         int code = [[NSString stringWithFormat:@"%@", dataBody[@"m_istatus"]] intValue];
-        done(code == 1 ? [self objectFrom:dataBody] : nil);
+        NSString *message = [NSString stringWithFormat:@"%@", dataBody[@"m_strMessage"] ?: @""];
+        if (code == 1) {
+            if (done) done([self objectFrom:dataBody], nil);
+            return;
+        }
+        if (done) done(nil, message.length && ![message isEqualToString:@"(null)"] ? message : @"ZEGO 取签失败");
     } failed:^(NSString *error) {
-        done(nil);
+        if (done) done(nil, @"ZEGO 取签失败");
     }];
 }
 
