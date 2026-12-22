@@ -108,7 +108,11 @@
     [self checkImState];
     
     //上报已读
-    [_conv setReadMessage:nil succ:nil fail:nil];
+    if ([YLZegoIM shared].loggedIn) {
+        [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
+    } else {
+        [_conv setReadMessage:nil succ:nil fail:nil];
+    }
     
     [[NewMessageAlertView shareView] stopAnimation];
 }
@@ -164,11 +168,13 @@
     if ([[TIMManager sharedInstance] getLoginStatus] != 1) {
         [SLHelper TIMLoginSuccess:^{
             [self setChatNavigationTitle];
+            [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
         } fail:^{
             [self.navigationController popViewControllerAnimated:YES];
         }];
     } else {
         [self setChatNavigationTitle];
+        [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
     }
 }
 
@@ -898,6 +904,7 @@
     }
     [self.zegoMessages addObject:note.object];
     [self.zegoTable reloadData];
+    [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {

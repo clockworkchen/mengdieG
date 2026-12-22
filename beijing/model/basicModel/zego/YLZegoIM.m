@@ -159,12 +159,49 @@ NSNotificationName const YLZegoIMDidReceiveMessageNotification = @"YLZegoIMDidRe
     }];
 }
 
-- (void)deleteConversationWithPeerUserId:(NSInteger)peerUserId {
-    if (!self.loggedIn) {
+- (void)clearUnreadWithPeerUserId:(NSInteger)peerUserId {
+    if (!self.loggedIn || !self.zim || peerUserId <= 0) {
         return;
     }
-    ZIMConversationDeleteConfig *config = [ZIMConversationDeleteConfig new];
-    [self.zim deleteConversation:[self peerConversationId:peerUserId] conversationType:ZIMConversationTypePeer config:config callback:^(NSString *conversationID, ZIMConversationType conversationType, ZIMError *errorInfo) {
+    [self.zim clearConversationUnreadMessageCount:[self peerConversationId:peerUserId] conversationType:ZIMConversationTypePeer callback:^(NSString *conversationID, ZIMConversationType conversationType, ZIMError *errorInfo) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"getUnReadMsgNoti" object:nil];
+        });
+    }];
+}
+
+- (void)totalUnread:(void (^)(NSInteger count))done {
+    if (!self.loggedIn || !self.zim) {
+        if (done) {
+            done(0);
+        }
+        return;
+    }
+    ZIMConversationTotalUnreadMessageCountQueryConfig *config = [ZIMConversationTotalUnreadMessageCountQueryConfig new];
+    [self.zim queryConversationTotalUnreadMessageCountWithConfig:config callback:^(unsigned int unreadMessageCount, ZIMError *errorInfo) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (done) {
+                done(errorInfo.code == 0 ? (NSInteger)unreadMessageCount : 0);
+            }
+        });
+    }];
+}
+
+- (void)deleteConversationWithPeerUserId:(NSInteger)peerUserId {
+    if (!self.loggedIn || !self.zim) {
+        return;
+    }
+    NSString *conversationID = [self peerConversationId:peerUserId];
+    ZIMMessageDeleteConfig *messageConfig = [ZIMMessageDeleteConfig new];
+    messageConfig.isAlsoDeleteServerMessage = YES;
+    [self.zim deleteAllMessageByConversationID:conversationID conversationType:ZIMConversationTypePeer config:messageConfig callback:^(NSString *deletedConversationID, ZIMConversationType conversationType, ZIMError *errorInfo) {
+        ZIMConversationDeleteConfig *config = [ZIMConversationDeleteConfig new];
+        config.isAlsoDeleteServerConversation = YES;
+        [self.zim deleteConversation:conversationID conversationType:ZIMConversationTypePeer config:config callback:^(NSString *conversationID, ZIMConversationType conversationType, ZIMError *errorInfo) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [[NSNotificationCenter defaultCenter] postNotificationName:@"getUnReadMsgNoti" object:nil];
+            });
+        }];
     }];
 }
 
@@ -174,6 +211,7 @@ NSNotificationName const YLZegoIMDidReceiveMessageNotification = @"YLZegoIMDidRe
         NSInteger peer = message.conversationID.integerValue;
         dispatch_async(dispatch_get_main_queue(), ^{
             [[NSNotificationCenter defaultCenter] postNotificationName:YLZegoIMDidReceiveMessageNotification object:item userInfo:@{@"peerUserId": @(peer)}];
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"getUnReadMsgNoti" object:nil];
         });
     }
 }

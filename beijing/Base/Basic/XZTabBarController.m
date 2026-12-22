@@ -38,6 +38,8 @@
 #import "MansionVoiceViewController.h"
 #import "MansionCallMeViewController.h"
 #import "UserMatchingViewController.h"
+#import "YLZegoIM.h"
+#import "YLZegoSession.h"
 #import "AnchorMatchingViewController.h"
 
 @interface XZTabBarController ()
@@ -58,6 +60,7 @@
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(getUnreadMsg) name:@"getUnReadMsgNoti" object:nil];
         //收到新消息的通知
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(getNewMessage:) name:@"TUIKitNotification_TIMMessageListener" object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(getUnreadMsg) name:YLZegoIMDidReceiveMessageNotification object:nil];
     }
     return self;
 }
@@ -187,6 +190,22 @@
     [YLNetworkInterface getUnreadMessage:[YLUserDefault userDefault].t_id block:^(int code, NSString *errorMsg, int mansionCount) {
         
         //获取未读计数
+        void (^applyBadge)(NSInteger) = ^(NSInteger unReadCount) {
+            NSInteger count = code + unReadCount + mansionCount;
+            if (count == 0) {
+                self->msgitem.badgeValue = nil;
+            } else if (count > 99){
+                self->msgitem.badgeValue = @"99+";
+            } else {
+                self->msgitem.badgeValue = [NSString stringWithFormat:@"%ld",(long)count];
+            }
+        };
+        if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+            [[YLZegoIM shared] totalUnread:^(NSInteger unReadCount) {
+                applyBadge(unReadCount);
+            }];
+            return;
+        }
         int unReadCount = 0;
         NSArray *convs = [[TIMManager sharedInstance] getConversationList];
         for (TIMConversation *conv in convs) {
@@ -195,16 +214,7 @@
             }
             unReadCount += [conv getUnReadMessageNum];
         }
-        
-        NSInteger count = code + unReadCount + mansionCount;
-        
-        if (count == 0) {
-            self->msgitem.badgeValue = nil;
-        } else if (count > 99){
-            self->msgitem.badgeValue = @"99+";
-        } else {
-            self->msgitem.badgeValue = [NSString stringWithFormat:@"%ld",(long)count];
-        }
+        applyBadge(unReadCount);
     }];
 }
 
