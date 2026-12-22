@@ -127,41 +127,35 @@
 
 #pragma mark - not
 - (void)addNotification {
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChangeFrame:) name:UIKeyboardWillShowNotification object:nil];
-    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardDidHide:) name:UIKeyboardWillHideNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChangeFrame:) name:UIKeyboardWillChangeFrameNotification object:nil];
 }
 
 - (void)keyboardWillChangeFrame:(NSNotification *)notification{
-    CGFloat duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] floatValue];
-    CGRect beginFrame = [notification.userInfo[UIKeyboardFrameBeginUserInfoKey] CGRectValue];
-    CGRect endFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    
-    CGFloat bottomHeight = SafeAreaBottomHeight - 49;
-    CGFloat transformY = endFrame.origin.y - itemView.height + bottomHeight;
-    if (beginFrame.size.height>0 && (beginFrame.origin.y-endFrame.origin.y>0)) {
-        //执行动画
-        [UIView animateWithDuration:duration animations:^{
-            self->itemView.y = transformY-SafeAreaTopHeight;
-            self.chat.messageController.tableView.height = transformY-SafeAreaTopHeight-self->coinLabelHeight;
-            [self layoutZegoTable];
-        }];
-        
-        [self.chat.messageController scrollToBottom:NO];
-        [self scrollZegoTableToBottom];
+    if (!itemView) {
+        return;
     }
-}
-
-- (void)keyboardDidHide:(NSNotification *)notification{
-    [self hideEmojiView];
     CGFloat duration = [notification.userInfo[UIKeyboardAnimationDurationUserInfoKey] floatValue];
     CGRect endFrame = [notification.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
-    CGFloat transformY = endFrame.origin.y - itemView.height;
+    UIWindow *window = self.view.window;
+    CGRect keyboardInView = endFrame;
+    if (window) {
+        CGRect keyboardInWindow = [window convertRect:endFrame fromWindow:nil];
+        keyboardInView = [self.view convertRect:keyboardInWindow fromView:window];
+    } else {
+        keyboardInView.origin.y -= SafeAreaTopHeight;
+    }
+    BOOL keyboardVisible = CGRectGetHeight(endFrame) > 1 && CGRectGetMinY(keyboardInView) < CGRectGetHeight(self.view.bounds) - 1;
+    CGFloat bottomPad = SafeAreaBottomHeight - 49;
+    CGFloat targetY = keyboardVisible ? (CGRectGetMinY(keyboardInView) - itemView.height + bottomPad) : (APP_Frame_Height - itemView.height - SafeAreaTopHeight);
+    if (!keyboardVisible) {
+        [self hideEmojiView];
+    }
     [UIView animateWithDuration:duration animations:^{
-        self->itemView.y = transformY-SafeAreaTopHeight;;
-        self.chat.messageController.tableView.height = transformY-SafeAreaTopHeight-self->coinLabelHeight;
+        self->itemView.y = targetY;
+        self.chat.messageController.tableView.height = targetY - self->coinLabelHeight;
         [self layoutZegoTable];
+        [self scrollZegoTableToBottom];
     }];
-
     [self.chat.messageController scrollToBottom:NO];
     [self scrollZegoTableToBottom];
 }
@@ -536,6 +530,8 @@
     self.zegoTable.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.zegoTable.backgroundColor = XZRGB(0xf5f5f5);
     [self.view addSubview:self.zegoTable];
+    UITapGestureRecognizer *zegoTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tableViewDidTouched)];
+    [self.zegoTable addGestureRecognizer:zegoTap];
     [self reSetInputBar];
     [self layoutZegoTable];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zegoMessageArrived:) name:YLZegoIMDidReceiveMessageNotification object:nil];
