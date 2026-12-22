@@ -51,12 +51,14 @@
     [self getDataWithSystemMsg];
     
     
-    if ([YLZegoIM shared].loggedIn) {
+    if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
         [self getDataWithMsgList];
     } else if ([[TIMManager sharedInstance] getLoginStatus] != 1) {
         [SLHelper TIMLoginSuccess:^{
             [self getDataWithMsgList];
         } fail:nil];
+    } else {
+        [self getDataWithMsgList];
     }
 }
 
@@ -87,6 +89,7 @@
     //注册通知
     //收到新消息的通知
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(receiveMessage:) name:@"receive_msg_notification" object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(receiveMessage:) name:YLZegoIMDidReceiveMessageNotification object:nil];
     
     BOOL isShowedMessageAlert = [[NSUserDefaults standardUserDefaults] boolForKey:@"ISSHOWEDMESSAGEALERT"];
     if (!isShowedMessageAlert) {
@@ -147,7 +150,11 @@
     [UIAlertCon_Extension alertViewDel:@"您确定要删除所有的聊天记录吗?" type:UIAlertControllerStyleAlert controller:self delSel:^(UIAlertAction *okSel) {
         for (int index = 0; index < self->msgListArray.count; index ++) {
             MessageListModel *model = self->msgListArray[index];
-            [[TIMManager sharedInstance] deleteConversationAndMessages:TIM_C2C receiver:[NSString stringWithFormat:@"%ld",(long)model.userId]];
+            if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+                [[YLZegoIM shared] deleteConversationWithPeerUserId:model.userId - 10000];
+            } else {
+                [[TIMManager sharedInstance] deleteConversationAndMessages:TIM_C2C receiver:[NSString stringWithFormat:@"%ld",(long)model.userId]];
+            }
             [[NSUserDefaults standardUserDefaults] setObject:@"" forKey:@"MESSAGE_LOCAL_IDENT"];
         }
         [[NSNotificationCenter defaultCenter] postNotificationName:@"getUnReadMsgNoti" object:nil];
@@ -250,7 +257,11 @@
         [UIAlertCon_Extension alertViewDel:@"您确定要删除聊天记录吗?" type:UIAlertControllerStyleAlert controller:self delSel:^(UIAlertAction *okSel) {
             
             MessageListModel *model = self->msgListArray[indexPath.row];
-            [[TIMManager sharedInstance] deleteConversationAndMessages:TIM_C2C receiver:[NSString stringWithFormat:@"%ld",(long)model.userId]];
+            if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+                [[YLZegoIM shared] deleteConversationWithPeerUserId:model.userId - 10000];
+            } else {
+                [[TIMManager sharedInstance] deleteConversationAndMessages:TIM_C2C receiver:[NSString stringWithFormat:@"%ld",(long)model.userId]];
+            }
             
             [[NSNotificationCenter defaultCenter] postNotificationName:@"getUnReadMsgNoti" object:nil];
             [self->msgListArray removeObject:model];

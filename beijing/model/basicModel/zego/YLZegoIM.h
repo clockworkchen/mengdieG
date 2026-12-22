@@ -27,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)sendText:(NSString *)text toPeerUserId:(NSInteger)peerUserId done:(void (^)(BOOL ok, NSString * _Nullable message))done;
 - (void)historyWithPeerUserId:(NSInteger)peerUserId done:(void (^)(NSArray<YLZegoIMMessage *> *messages))done;
 - (void)conversations:(void (^)(NSArray<YLZegoIMConversation *> *items))done;
+- (void)clearUnreadWithPeerUserId:(NSInteger)peerUserId;
+- (void)totalUnread:(void (^)(NSInteger count))done;
 - (void)deleteConversationWithPeerUserId:(NSInteger)peerUserId;
 
 @end

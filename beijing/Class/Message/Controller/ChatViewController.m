@@ -167,7 +167,11 @@
     }
     
     //上报已读
-    [_conv setReadMessage:nil succ:nil fail:nil];
+    if ([YLZegoIM shared].loggedIn || [YLZegoSession shared].imUsesZego) {
+        [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
+    } else {
+        [_conv setReadMessage:nil succ:nil fail:nil];
+    }
     
     [[NewMessageAlertView shareView] stopAnimation];
 }
@@ -293,6 +297,7 @@
             }
             [self setChatNavigationTitle];
             [self reloadZegoHistory];
+            [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
         } else {
             [SLHelper TIMLoginSuccess:^{
                 if (!self.zegoTable) {
@@ -300,6 +305,7 @@
                 }
                 [self setChatNavigationTitle];
                 [self reloadZegoHistory];
+                [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
             } fail:^{
                 [self.navigationController popViewControllerAnimated:YES];
             }];
@@ -840,6 +846,7 @@
     }
     [self.zegoMessages addObject:note.object];
     [self.zegoTable reloadData];
+    [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
 }
 
 
