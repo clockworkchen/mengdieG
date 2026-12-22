@@ -30,8 +30,17 @@
 #import "YLTapGesture.h"
 
 #import "FUCameraManager.h"
+#import "YLZegoRTC.h"
+#import "YLZegoSession.h"
 
-@interface MansionVideoViewController ()<TFaceViewDelegate, SVGAPlayerDelegate, AgoraRtcEngineDelegate>
+@interface MansionVideoViewController ()<TFaceViewDelegate, SVGAPlayerDelegate, AgoraRtcEngineDelegate, YLZegoRTCDelegate>
+
+@property (nonatomic, assign) BOOL usesZego;
+@property (nonatomic, assign) BOOL zegoJoined;
+@property (nonatomic, assign) BOOL zegoJoining;
+@property (nonatomic, assign) BOOL chatGroupStarted;
+@property (nonatomic, assign) BOOL mansionWatching;
+@property (nonatomic, assign) BOOL leavingRoom;
 
 @property (nonatomic, strong) UIView *showBgView;
 
@@ -224,28 +233,38 @@
     }];
 }
 
-- (void)receiveHangUpNot {
-    [[AgoraManager shareManager] leaveChannel];
+- (void)leaveMedia {
+    self.leavingRoom = YES;
+    self.mansionWatching = NO;
+    self.zegoJoined = NO;
+    [[YLZegoSession shared] cancelWait];
+    if (self.usesZego) {
+        [[YLZegoRTC shared] leaveRoom];
+        [YLZegoRTC shared].delegate = nil;
+    } else {
+        [[AgoraManager shareManager] leaveChannel];
+    }
     [self.cameraManager stopCapture];
+}
+
+- (void)receiveHangUpNot {
+    [self leaveMedia];
     [self dismissViewController:@"已挂断"];
 }
 
 - (void)noMoneyAutoHangup {
-    [[AgoraManager shareManager] leaveChannel];
-    [self.cameraManager stopCapture];
+    [self leaveMedia];
     [self deleteChatGroup];
     [self hangupMansionRoom];
 }
 
 - (void)accountCancle {
     if (self.isHouseOwner == YES) {
-        [[AgoraManager shareManager] leaveChannel];
-        [self.cameraManager stopCapture];
+        [self leaveMedia];
         [self deleteChatGroup];
         [self hangupMansionRoom];
     } else {
-        [[AgoraManager shareManager] leaveChannel];
-        [self.cameraManager stopCapture];
+        [self leaveMedia];
         [self deleteChatGroup];
         [self hangupRoom:@"涉黄被封号"];
     }
@@ -526,8 +545,7 @@
     [LXTAlertView alertViewWithTitle:@"" message:@"你确定退出聊天吗？" cancleTitle:@"狠心挂断" sureTitle:@"再聊一会" sureHandle:^{
         
     } cancleHandle:^{
-        [[AgoraManager shareManager] leaveChannel];
-        [self.cameraManager stopCapture];
+        [self leaveMedia];
         
         if (self.isHouseOwner) {
             [self deleteChatGroup]; //解散聊天室
@@ -578,44 +596,68 @@
     if (tag == 1019) {
         if (self.isHouseOwner) {
             _micBtn.selected = sender.selected;
-            [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+            [self muteLocalAudio:sender.selected];
         } else {
             userId = self.ownerId;
-            [[AgoraManager shareManager] muteRemoteAudioStream:self.ownerId mute:sender.selected];
+            [self muteRemoteUser:self.ownerId mute:sender.selected];
         }
     } else if (tag == 1234) {
         if (self.selfVideoView == self.firstAnchorVideoView) {
             _micBtn.selected = sender.selected;
-            [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+            [self muteLocalAudio:sender.selected];
         } else {
-            [[AgoraManager shareManager] muteRemoteAudioStream:self.firstAnchorVideoView.userId mute:sender.selected];
+            [self muteRemoteUser:self.firstAnchorVideoView.userId mute:sender.selected];
         }
     } else if (tag == 1333) {
         if (self.selfVideoView == self.secondAnchorVideoView) {
             _micBtn.selected = sender.selected;
-            [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+            [self muteLocalAudio:sender.selected];
         } else {
-            [[AgoraManager shareManager] muteRemoteAudioStream:self.secondAnchorVideoView.userId mute:sender.selected];
+            [self muteRemoteUser:self.secondAnchorVideoView.userId mute:sender.selected];
         }
+    }
+}
+
+- (void)muteLocalAudio:(BOOL)mute {
+    if (self.usesZego) {
+        [[YLZegoRTC shared] muteLocalAudio:mute];
+    } else {
+        [[AgoraManager shareManager] muteLocalAudioStream:mute];
+    }
+}
+
+- (void)muteRemoteUser:(NSInteger)userId mute:(BOOL)mute {
+    if (self.usesZego) {
+        [[YLZegoRTC shared] muteRemoteUser:[NSString stringWithFormat:@"%ld", (long)userId] mute:mute];
+    } else {
+        [[AgoraManager shareManager] muteRemoteAudioStream:userId mute:mute];
     }
 }
 
 - (void)micButtonClick:(UIButton *)sender {
     // 静音
     sender.selected = !sender.selected;
-    [[AgoraManager shareManager] muteLocalAudioStream:sender.selected];
+    [self muteLocalAudio:sender.selected];
     self.selfVideoView.voiceBtn.selected = sender.selected;
 }
 
 - (void)voiceButtonClick:(UIButton *)sender {
     // 扩音
     sender.selected = !sender.selected;
-    [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:sender.selected];
+    if (self.usesZego) {
+        [[YLZegoRTC shared] setSpeaker:sender.selected];
+    } else {
+        [[AgoraManager shareManager].rtcEngineKit setEnableSpeakerphone:sender.selected];
+    }
 }
 
 - (void)cameraButtonClick {
     //相机翻转
-    [self.cameraManager switchCamera];
+    if (self.usesZego) {
+        [[YLZegoRTC shared] switchCamera];
+    } else {
+        [self.cameraManager switchCamera];
+    }
 }
 
 #pragma mark - hangup
@@ -804,8 +846,7 @@
             int uid = [[NSString stringWithFormat:@"%@", dic[@"otherId"]] intValue];
             if (uid == [YLUserDefault userDefault].t_id) {
                 //自己被踢掉
-                [[AgoraManager shareManager] leaveChannel];
-                [self.cameraManager stopCapture];
+                [self leaveMedia];
                 [self sendleavedMessage];
                 [self hangupRoom:@"你已被房主踢出房间"];
             } else {
@@ -1064,7 +1105,119 @@
 
 #pragma mark - agora
 - (void)joinRoom {
-    // 加入房间
+    [self resolveMansionProvider:0];
+}
+
+- (void)resolveMansionProvider:(int)attempt {
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] queryMansionRoomState:self.mansionRoomId done:^(NSDictionary *state) {
+        NSString *provider = [NSString stringWithFormat:@"%@", state[@"provider"] ?: @""];
+        if (state && [provider isEqualToString:@"zego"]) {
+            [weakSelf joinZegoRoom];
+            return;
+        }
+        if (state && [provider isEqualToString:@"agora"]) {
+            [weakSelf joinAgoraRoom];
+            return;
+        }
+        if (attempt < 4) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [weakSelf resolveMansionProvider:attempt + 1];
+            });
+            return;
+        }
+        [weakSelf joinZegoRoom];
+    }];
+}
+
+- (void)joinZegoRoom {
+    self.usesZego = YES;
+    [self startZegoRoom];
+}
+
+- (void)startChatGroupIfNeeded {
+    if (self.chatGroupStarted) {
+        return;
+    }
+    self.chatGroupStarted = YES;
+    if (self.isHouseOwner) {
+        [self createChatGroup];
+    } else {
+        [self joinChatGroup];
+    }
+}
+
+- (void)startZegoRoom {
+    if (self.chatType == MansionChatTypeVideo) {
+        [self prepareSelfVideoSlot];
+    } else {
+        [self initVoiceVideoView];
+    }
+    [self startChatGroupIfNeeded];
+    [self enterMansionZegoRoom];
+    [self watchMansionState];
+}
+
+- (void)enterMansionZegoRoom {
+    if (self.leavingRoom || self.zegoJoined || self.zegoJoining) {
+        return;
+    }
+    self.zegoJoining = YES;
+    UIView *localView = self.chatType == MansionChatTypeVideo ? self.selfVideoView.videoImageV : nil;
+    __weak typeof(self) weakSelf = self;
+    [YLZegoRTC shared].delegate = self;
+    [[YLZegoRTC shared] joinMansionRoom:self.mansionRoomId isVideo:self.chatType == MansionChatTypeVideo localView:localView waitForever:self.isHouseOwner success:^{
+        weakSelf.zegoJoining = NO;
+        weakSelf.zegoJoined = YES;
+        [weakSelf requestMansionRoomInfo];
+    } fail:^(NSString *message) {
+        weakSelf.zegoJoining = NO;
+        if (weakSelf.leavingRoom) {
+            return;
+        }
+        if (weakSelf.isHouseOwner) {
+            [YLNetworkInterface closeMansionLinkWithMansionRoomId:weakSelf.mansionRoomId];
+        }
+        [weakSelf dismissViewController:message.length ? message : @"登录房间失败"];
+    }];
+}
+
+- (void)watchMansionState {
+    if (self.leavingRoom || self.mansionWatching) {
+        return;
+    }
+    self.mansionWatching = YES;
+    [self pollMansionState];
+}
+
+- (void)pollMansionState {
+    if (self.leavingRoom || !self.mansionWatching) {
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] queryMansionRoomState:self.mansionRoomId done:^(NSDictionary *state) {
+        if (weakSelf.leavingRoom || !weakSelf.mansionWatching) {
+            return;
+        }
+        NSString *phase = [NSString stringWithFormat:@"%@", state[@"state"] ?: @""];
+        if ([phase isEqualToString:@"ready"] && !weakSelf.zegoJoined && !weakSelf.zegoJoining) {
+            [weakSelf enterMansionZegoRoom];
+        } else if ([phase isEqualToString:@"closed"] && weakSelf.zegoJoined) {
+            [[YLZegoRTC shared] leaveRoom];
+            weakSelf.zegoJoined = NO;
+            if (!weakSelf.isHouseOwner) {
+                [weakSelf dismissViewController:@"通话已结束"];
+                return;
+            }
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weakSelf pollMansionState];
+        });
+    }];
+}
+
+- (void)joinAgoraRoom {
+    self.usesZego = NO;
     [[AgoraManager shareManager] joinMansionChannelWithRoomId:self.mansionRoomId addDelegate:self chatType:_chatType success:^{
         if (self.chatType == MansionChatTypeVideo) {
             [self initTTTRoomSelfVideoCanvas];
@@ -1077,19 +1230,28 @@
             [self joinChatGroup];
         }
         } fail:^{
+            if (self.isHouseOwner) {
+                [YLNetworkInterface closeMansionLinkWithMansionRoomId:self.mansionRoomId];
+            }
             [self dismissViewController:@"登录房间失败"];
         }];
 }
 
-- (void)initTTTRoomSelfVideoCanvas {
-    // 设置自己的视频流
+- (void)prepareSelfVideoSlot {
     if (self.isHouseOwner == YES) {
         self.selfVideoView = self.ownerVideoView;
     } else {
-        if (self.anchors.count == 0) {
+        NSInteger otherAnchors = 0;
+        for (NSDictionary *dic in self.anchors) {
+            int t_id = [[NSString stringWithFormat:@"%@", dic[@"t_id"]] intValue];
+            if (t_id > 0 && t_id != [YLUserDefault userDefault].t_id) {
+                otherAnchors += 1;
+            }
+        }
+        if (otherAnchors == 0) {
             self.firstAnchorVideoView.videoBG.hidden = NO;
             self.selfVideoView = self.firstAnchorVideoView;
-        } else if (self.anchors.count == 1) {
+        } else {
             self.secondAnchorVideoView.videoBG.hidden = NO;
             self.selfVideoView = self.secondAnchorVideoView;
         }
@@ -1100,7 +1262,10 @@
     self.selfVideoView.nameLabel.text = [YLUserDefault userDefault].t_nickName;
     [self.selfVideoView.voiceBtn setImage:[UIImage imageNamed:@"mansion_room_mic"] forState:0];
     [self.selfVideoView.voiceBtn setImage:[UIImage imageNamed:@"mansion_room_mic_close"] forState:UIControlStateSelected];
+}
 
+- (void)initTTTRoomSelfVideoCanvas {
+    [self prepareSelfVideoSlot];
     [self.cameraManager startCapture];
 }
 
@@ -1108,10 +1273,17 @@
     if (self.isHouseOwner == YES) {
         self.selfVideoView = self.ownerVideoView;
     } else {
-        if (self.anchors.count == 0) {
+        NSInteger otherAnchors = 0;
+        for (NSDictionary *dic in self.anchors) {
+            int t_id = [[NSString stringWithFormat:@"%@", dic[@"t_id"]] intValue];
+            if (t_id > 0 && t_id != [YLUserDefault userDefault].t_id) {
+                otherAnchors += 1;
+            }
+        }
+        if (otherAnchors == 0) {
             self.firstAnchorVideoView.videoBG.hidden = NO;
             self.selfVideoView = self.firstAnchorVideoView;
-        } else if (self.anchors.count == 1) {
+        } else {
             self.secondAnchorVideoView.videoBG.hidden = NO;
             self.selfVideoView = self.secondAnchorVideoView;
         }
@@ -1125,7 +1297,36 @@
     }
 }
 
+- (UIView *)remoteViewForUserId:(int)userId {
+    if (userId == self.ownerId) {
+        return self.ownerVideoView.videoImageV;
+    }
+    if (self.firstAnchorVideoView.userId == userId) {
+        return self.firstAnchorVideoView.videoImageV;
+    }
+    if (self.secondAnchorVideoView.userId == userId) {
+        return self.secondAnchorVideoView.videoImageV;
+    }
+    if (self.firstAnchorVideoView.videoBG.hidden == YES) {
+        self.firstAnchorVideoView.videoBG.hidden = NO;
+        self.firstAnchorVideoView.userId = userId;
+        [self startTimer];
+        return self.firstAnchorVideoView.videoImageV;
+    }
+    if (self.secondAnchorVideoView.videoBG.hidden == YES) {
+        self.secondAnchorVideoView.videoBG.hidden = NO;
+        self.secondAnchorVideoView.userId = userId;
+        return self.secondAnchorVideoView.videoImageV;
+    }
+    return nil;
+}
+
 - (void)initTTTRoomOtherVideoCanvasWithId:(int)userId {
+    UIView *view = [self remoteViewForUserId:userId];
+    if (self.usesZego) {
+        [[YLZegoRTC shared] playRemoteUser:[NSString stringWithFormat:@"%d", userId] view:view];
+        return;
+    }
     if (userId == self.ownerId) {
         // 设置房主的远端视频流
         self.ownerVideoCanvas.uid = _ownerId;
@@ -1135,17 +1336,12 @@
         return;
     }
     // 设置主播的远端视频流
-    if (self.firstAnchorVideoView.videoBG.hidden == YES) {
-        self.firstAnchorVideoView.videoBG.hidden = NO;
-        self.firstAnchorVideoView.userId = userId;
+    if (view == self.firstAnchorVideoView.videoImageV) {
         self.firstAnchorVideoCanvas.uid = userId;
         _firstAnchorVideoCanvas.view = nil;
         _firstAnchorVideoCanvas.view = self.firstAnchorVideoView.videoImageV;
         [[AgoraManager shareManager].rtcEngineKit setupRemoteVideo:self.firstAnchorVideoCanvas];
-        [self startTimer];
-    } else if (self.secondAnchorVideoView.videoBG.hidden == YES) {
-        self.secondAnchorVideoView.videoBG.hidden = NO;
-        self.secondAnchorVideoView.userId = userId;
+    } else if (view == self.secondAnchorVideoView.videoImageV) {
         self.secondAnchorVideoCanvas.uid = userId;
         _secondAnchorVideoCanvas.view = nil;
         _secondAnchorVideoCanvas.view = self.secondAnchorVideoView.videoImageV;
@@ -1190,12 +1386,42 @@
     }
     if (uid == self.ownerId) {
         // 房主离线  直接退出
-        [[AgoraManager shareManager] leaveChannel];
-        [self.cameraManager stopCapture];
+        [self leaveMedia];
         [self hangupRoom:@"房主已挂断"];
     } else {
         [self otherAnchorDidOfflineOfUid:uid];
     }
+}
+
+- (void)zegoRemoteUserJoined:(NSString *)userId {
+    int uid = userId.intValue;
+    if (uid <= 0 || uid == [YLUserDefault userDefault].t_id) {
+        return;
+    }
+    if (self.chatType == MansionChatTypeVideo) {
+        [self initTTTRoomOtherVideoCanvasWithId:uid];
+    } else {
+        [self initVoiceVideoId:uid];
+        [[YLZegoRTC shared] playRemoteUser:userId view:nil];
+    }
+    [self requestMansionRoomInfo];
+}
+
+- (void)zegoRemoteUserLeft:(NSString *)userId {
+    int uid = userId.intValue;
+    if (uid <= 0 || uid == [YLUserDefault userDefault].t_id) {
+        return;
+    }
+    if (uid == self.ownerId) {
+        [self leaveMedia];
+        [self hangupRoom:@"房主已挂断"];
+    } else {
+        [self otherAnchorDidOfflineOfUid:uid];
+    }
+}
+
+- (void)zegoCallFailed:(NSString *)message {
+    [SVProgressHUD showInfoWithStatus:message];
 }
 
 - (void)otherAnchorDidOfflineOfUid:(NSUInteger)uid {

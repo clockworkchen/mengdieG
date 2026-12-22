@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)roomUsesZego:(int)roomId;
 - (void)queryRoomState:(int)roomId done:(void (^)(NSDictionary * _Nullable state))done;
 - (void)fetchRoomSign:(int)roomId done:(void (^)(NSDictionary * _Nullable sign))done;
+- (void)fetchRoomSign:(int)roomId result:(void (^)(NSDictionary * _Nullable sign, NSString * _Nullable message))done;
+- (void)queryMansionRoomState:(int)mansionRoomId done:(void (^)(NSDictionary * _Nullable state))done;
+- (void)fetchMansionRoomSign:(int)mansionRoomId result:(void (^)(NSDictionary * _Nullable sign, NSString * _Nullable message))done;
+- (void)waitUntilMansionReady:(int)mansionRoomId timeout:(BOOL)timeout done:(void (^)(BOOL ready, NSString * _Nullable message))done;
 - (void)waitUntilReady:(int)roomId done:(void (^)(BOOL ready, NSString * _Nullable message))done;
 - (void)cancelWait;
 
