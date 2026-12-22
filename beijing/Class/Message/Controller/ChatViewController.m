@@ -269,9 +269,11 @@
         [UIView animateWithDuration:duration animations:^{
             self->itemView.y = transformY-SafeAreaTopHeight;
             self.chat.messageController.tableView.height = transformY-SafeAreaTopHeight-self->coinLabelHeight;
+            [self layoutZegoTable];
         }];
         
         [self.chat.messageController scrollToBottom:NO];
+        [self scrollZegoTableToBottom];
     }
 }
 
@@ -283,9 +285,11 @@
     [UIView animateWithDuration:duration animations:^{
         self->itemView.y = transformY-SafeAreaTopHeight;;
         self.chat.messageController.tableView.height = transformY-SafeAreaTopHeight-self->coinLabelHeight;
+        [self layoutZegoTable];
     }];
 
     [self.chat.messageController scrollToBottom:NO];
+    [self scrollZegoTableToBottom];
 }
 
 #pragma mark - func
@@ -455,6 +459,7 @@
                     item.timestamp = [NSDate date];
                     [self.zegoMessages addObject:item];
                     [self.zegoTable reloadData];
+                    [self scrollZegoTableToBottom];
                 }];
             } else {
                 [self.chat sendMessage:data];
@@ -479,7 +484,9 @@
         self->itemView.y -= 180;
         self.emojiView.y = CGRectGetMinY(self->itemView.frame)+125;
         self.chat.messageController.tableView.height -= 180;
+        [self layoutZegoTable];
         [self.chat.messageController scrollToBottom:NO];
+        [self scrollZegoTableToBottom];
     }];
 }
 
@@ -489,7 +496,9 @@
             self->itemView.y = APP_Frame_Height-SafeAreaTopHeight-self->itemView.height;
             self.emojiView.y = APP_Frame_Height;
             self.chat.messageController.tableView.height = APP_Frame_Height-SafeAreaTopHeight-self->itemView.height-self->coinLabelHeight;
+            [self layoutZegoTable];
             [self.chat.messageController scrollToBottom:NO];
+            [self scrollZegoTableToBottom];
         }];
         _emojiView.hidden = YES;
     }
@@ -825,8 +834,29 @@
     [self.view addSubview:self.zegoTable];
     [self topView];
     [self reSetInputBar];
+    [self layoutZegoTable];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zegoMessageArrived:) name:YLZegoIMDidReceiveMessageNotification object:nil];
     [self reloadZegoHistory];
+}
+
+- (void)layoutZegoTable {
+    if (!self.zegoTable) {
+        return;
+    }
+    CGFloat top = self.zegoTable.frame.origin.y;
+    CGFloat bottom = itemView ? CGRectGetMinY(itemView.frame) : self.view.bounds.size.height;
+    self.zegoTable.frame = CGRectMake(0, top, App_Frame_Width, MAX(0, bottom - top));
+}
+
+- (void)scrollZegoTableToBottom {
+    if (!self.zegoTable || self.zegoMessages.count == 0) {
+        return;
+    }
+    [self.zegoTable layoutIfNeeded];
+    NSInteger row = (NSInteger)self.zegoMessages.count - 1;
+    if (row < [self.zegoTable numberOfRowsInSection:0]) {
+        [self.zegoTable scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0] atScrollPosition:UITableViewScrollPositionBottom animated:NO];
+    }
 }
 
 - (void)reloadZegoHistory {
@@ -836,6 +866,7 @@
     [[YLZegoIM shared] historyWithPeerUserId:self.otherUserId done:^(NSArray<YLZegoIMMessage *> *messages) {
         self.zegoMessages = [messages mutableCopy];
         [self.zegoTable reloadData];
+        [self scrollZegoTableToBottom];
     }];
 }
 
@@ -846,6 +877,7 @@
     }
     [self.zegoMessages addObject:note.object];
     [self.zegoTable reloadData];
+    [self scrollZegoTableToBottom];
     [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];
 }
 
@@ -1233,6 +1265,7 @@
     
     [self emojiView];
     _chat.messageController.tableView.height = self.view.height - itemView.height - coinLabelHeight;
+    [self layoutZegoTable];
 //    APP_Frame_Height-SafeAreaTopHeight-itemView.height-coinLabelHeight;
 }
 
