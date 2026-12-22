@@ -12,9 +12,11 @@
 @property (nonatomic, weak) UIView *remoteView;
 @property (nonatomic, assign) BOOL video;
 @property (nonatomic, assign) BOOL mansion;
+@property (nonatomic, assign) int mansionRoomId;
 @property (nonatomic, assign) BOOL frontCamera;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *streamByUser;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, UIView *> *viewByUser;
+- (void)fetchMansionSign:(int)mansionRoomId attempt:(int)attempt isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail;
 @end
 
 @implementation YLZegoRTC
@@ -70,31 +72,62 @@
     }];
 }
 
-- (void)joinMansionRoom:(int)roomId isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+- (void)joinMansionRoom:(int)mansionRoomId isVideo:(BOOL)isVideo localView:(UIView *)localView waitForever:(BOOL)waitForever success:(void (^)(void))success fail:(void (^)(NSString *))fail {
     self.mansion = YES;
+    self.mansionRoomId = mansionRoomId;
     self.video = isVideo;
     self.remoteView = nil;
     self.remoteStreamId = nil;
     [self.streamByUser removeAllObjects];
     [self.viewByUser removeAllObjects];
-    [self fetchMansionSign:roomId attempt:0 isVideo:isVideo localView:localView success:success fail:fail];
-}
-
-- (void)fetchMansionSign:(int)roomId attempt:(int)attempt isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
     __weak typeof(self) weakSelf = self;
-    [[YLZegoSession shared] fetchRoomSign:roomId result:^(NSDictionary *sign, NSString *message) {
-        if (sign) {
-            [weakSelf enterRoom:sign roomId:roomId peerId:0 isVideo:isVideo localView:localView success:success fail:fail];
+    [[YLZegoSession shared] waitUntilMansionReady:mansionRoomId timeout:!waitForever done:^(BOOL ready, NSString *message) {
+        if (!ready) {
+            if (fail) fail(message ?: @"通话未接通");
             return;
         }
-        BOOL waiting = [message containsString:@"未接通"] || [message containsString:@"未找到"];
-        if (waiting && attempt < 8) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                [weakSelf fetchMansionSign:roomId attempt:attempt + 1 isVideo:isVideo localView:localView success:success fail:fail];
+        [weakSelf fetchMansionSign:mansionRoomId attempt:0 isVideo:isVideo localView:localView success:success fail:fail];
+    }];
+}
+
+- (void)fetchMansionSign:(int)mansionRoomId attempt:(int)attempt isVideo:(BOOL)isVideo localView:(UIView *)localView success:(void (^)(void))success fail:(void (^)(NSString *))fail {
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] fetchMansionRoomSign:mansionRoomId result:^(NSDictionary *sign, NSString *signMessage) {
+        if (sign) {
+            NSLog(@"mansion zego sign room=%@ stream=%@ user=%@", sign[@"roomId"], sign[@"streamId"], sign[@"userId"]);
+            [weakSelf enterRoom:sign roomId:mansionRoomId peerId:0 isVideo:isVideo localView:localView success:success fail:fail];
+            return;
+        }
+        if (attempt < 5) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [weakSelf fetchMansionSign:mansionRoomId attempt:attempt + 1 isVideo:isVideo localView:localView success:success fail:fail];
             });
             return;
         }
-        if (fail) fail(message.length ? message : @"ZEGO 取签失败");
+        if (fail) fail(signMessage ?: @"ZEGO 取签失败");
+    }];
+}
+
+- (void)onRoomTokenWillExpire:(int)remainTimeInSecond roomID:(NSString *)roomID {
+    NSLog(@"zego token will expire room=%@ remain=%d", roomID, remainTimeInSecond);
+    if (self.mansion && self.mansionRoomId > 0) {
+        [[YLZegoSession shared] fetchMansionRoomSign:self.mansionRoomId result:^(NSDictionary *sign, NSString *message) {
+            NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
+            if (token.length) {
+                [[ZegoExpressEngine sharedEngine] renewToken:token roomID:roomID];
+            }
+        }];
+        return;
+    }
+    int roomId = [YLZegoSession shared].activeRoomId;
+    if (roomId <= 0) {
+        return;
+    }
+    [[YLZegoSession shared] fetchRoomSign:roomId done:^(NSDictionary *sign) {
+        NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
+        if (token.length) {
+            [[ZegoExpressEngine sharedEngine] renewToken:token roomID:roomID];
+        }
     }];
 }
 
@@ -247,6 +280,7 @@
     self.remoteStreamId = nil;
     self.publishStreamId = nil;
     self.mansion = NO;
+    self.mansionRoomId = 0;
     [self.streamByUser removeAllObjects];
     [self.viewByUser removeAllObjects];
 }
@@ -257,6 +291,12 @@
             continue;
         }
         NSString *userId = stream.user.userID ?: @"";
+        if (self.mansion) {
+            NSString *suffix = [[stream.streamID componentsSeparatedByString:@"_"] lastObject];
+            if (suffix.intValue > 0) {
+                userId = suffix;
+            }
+        }
         if (updateType == ZegoUpdateTypeAdd) {
             NSLog(@"zego remote stream %@ user=%@", stream.streamID, userId);
             if (userId.length) {

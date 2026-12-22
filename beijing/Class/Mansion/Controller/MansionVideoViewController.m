@@ -36,6 +36,11 @@
 @interface MansionVideoViewController ()<TFaceViewDelegate, SVGAPlayerDelegate, AgoraRtcEngineDelegate, YLZegoRTCDelegate>
 
 @property (nonatomic, assign) BOOL usesZego;
+@property (nonatomic, assign) BOOL zegoJoined;
+@property (nonatomic, assign) BOOL zegoJoining;
+@property (nonatomic, assign) BOOL chatGroupStarted;
+@property (nonatomic, assign) BOOL mansionWatching;
+@property (nonatomic, assign) BOOL leavingRoom;
 
 @property (nonatomic, strong) UIView *showBgView;
 
@@ -229,6 +234,10 @@
 }
 
 - (void)leaveMedia {
+    self.leavingRoom = YES;
+    self.mansionWatching = NO;
+    self.zegoJoined = NO;
+    [[YLZegoSession shared] cancelWait];
     if (self.usesZego) {
         [[YLZegoRTC shared] leaveRoom];
         [YLZegoRTC shared].delegate = nil;
@@ -1096,17 +1105,28 @@
 
 #pragma mark - agora
 - (void)joinRoom {
+    [self resolveMansionProvider:0];
+}
+
+- (void)resolveMansionProvider:(int)attempt {
     __weak typeof(self) weakSelf = self;
-    [[YLZegoSession shared] fetchRoomSign:self.mansionRoomId result:^(NSDictionary *sign, NSString *message) {
-        if (sign) {
+    [[YLZegoSession shared] queryMansionRoomState:self.mansionRoomId done:^(NSDictionary *state) {
+        NSString *provider = [NSString stringWithFormat:@"%@", state[@"provider"] ?: @""];
+        if (state && [provider isEqualToString:@"zego"]) {
             [weakSelf joinZegoRoom];
             return;
         }
-        if ([message containsString:@"ZEGO"] || [message containsString:@"未接通"] || [message containsString:@"未找到"]) {
-            [weakSelf joinZegoRoom];
+        if (state && [provider isEqualToString:@"agora"]) {
+            [weakSelf joinAgoraRoom];
             return;
         }
-        [weakSelf joinAgoraRoom];
+        if (attempt < 4) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                [weakSelf resolveMansionProvider:attempt + 1];
+            });
+            return;
+        }
+        [weakSelf joinZegoRoom];
     }];
 }
 
@@ -1115,27 +1135,84 @@
     [self startZegoRoom];
 }
 
+- (void)startChatGroupIfNeeded {
+    if (self.chatGroupStarted) {
+        return;
+    }
+    self.chatGroupStarted = YES;
+    if (self.isHouseOwner) {
+        [self createChatGroup];
+    } else {
+        [self joinChatGroup];
+    }
+}
+
 - (void)startZegoRoom {
     if (self.chatType == MansionChatTypeVideo) {
         [self prepareSelfVideoSlot];
     } else {
         [self initVoiceVideoView];
     }
+    [self startChatGroupIfNeeded];
+    [self enterMansionZegoRoom];
+    [self watchMansionState];
+}
+
+- (void)enterMansionZegoRoom {
+    if (self.leavingRoom || self.zegoJoined || self.zegoJoining) {
+        return;
+    }
+    self.zegoJoining = YES;
     UIView *localView = self.chatType == MansionChatTypeVideo ? self.selfVideoView.videoImageV : nil;
     __weak typeof(self) weakSelf = self;
     [YLZegoRTC shared].delegate = self;
-    [[YLZegoRTC shared] joinMansionRoom:self.mansionRoomId isVideo:self.chatType == MansionChatTypeVideo localView:localView success:^{
-        if (weakSelf.isHouseOwner) {
-            [weakSelf createChatGroup];
-        } else {
-            [weakSelf joinChatGroup];
-        }
+    [[YLZegoRTC shared] joinMansionRoom:self.mansionRoomId isVideo:self.chatType == MansionChatTypeVideo localView:localView waitForever:self.isHouseOwner success:^{
+        weakSelf.zegoJoining = NO;
+        weakSelf.zegoJoined = YES;
         [weakSelf requestMansionRoomInfo];
     } fail:^(NSString *message) {
+        weakSelf.zegoJoining = NO;
+        if (weakSelf.leavingRoom) {
+            return;
+        }
         if (weakSelf.isHouseOwner) {
             [YLNetworkInterface closeMansionLinkWithMansionRoomId:weakSelf.mansionRoomId];
         }
         [weakSelf dismissViewController:message.length ? message : @"登录房间失败"];
+    }];
+}
+
+- (void)watchMansionState {
+    if (self.leavingRoom || self.mansionWatching) {
+        return;
+    }
+    self.mansionWatching = YES;
+    [self pollMansionState];
+}
+
+- (void)pollMansionState {
+    if (self.leavingRoom || !self.mansionWatching) {
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [[YLZegoSession shared] queryMansionRoomState:self.mansionRoomId done:^(NSDictionary *state) {
+        if (weakSelf.leavingRoom || !weakSelf.mansionWatching) {
+            return;
+        }
+        NSString *phase = [NSString stringWithFormat:@"%@", state[@"state"] ?: @""];
+        if ([phase isEqualToString:@"ready"] && !weakSelf.zegoJoined && !weakSelf.zegoJoining) {
+            [weakSelf enterMansionZegoRoom];
+        } else if ([phase isEqualToString:@"closed"] && weakSelf.zegoJoined) {
+            [[YLZegoRTC shared] leaveRoom];
+            weakSelf.zegoJoined = NO;
+            if (!weakSelf.isHouseOwner) {
+                [weakSelf dismissViewController:@"通话已结束"];
+                return;
+            }
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weakSelf pollMansionState];
+        });
     }];
 }
 

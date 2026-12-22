@@ -168,6 +168,60 @@
     }];
 }
 
+- (void)queryMansionRoomState:(int)mansionRoomId done:(void (^)(NSDictionary * _Nullable))done {
+    int uid = [YLUserDefault userDefault].t_id;
+    [APIManager requestWithChatPath:[self url:@"/app/rtcRoomState.html"] Param:@{@"userId": @(uid), @"mansionRoomId": @(mansionRoomId)} success:^(id dataBody) {
+        int code = [[NSString stringWithFormat:@"%@", dataBody[@"m_istatus"]] intValue];
+        done(code == 1 ? [self objectFrom:dataBody] : nil);
+    } failed:^(NSString *error) {
+        done(nil);
+    }];
+}
+
+- (void)fetchMansionRoomSign:(int)mansionRoomId result:(void (^)(NSDictionary * _Nullable, NSString * _Nullable))done {
+    int uid = [YLUserDefault userDefault].t_id;
+    [APIManager requestWithChatPath:[self url:@"/app/getZegoRoomSign.html"] Param:@{@"userId": @(uid), @"mansionRoomId": @(mansionRoomId)} success:^(id dataBody) {
+        int code = [[NSString stringWithFormat:@"%@", dataBody[@"m_istatus"]] intValue];
+        NSString *message = [NSString stringWithFormat:@"%@", dataBody[@"m_strMessage"] ?: @""];
+        if (code == 1) {
+            if (done) done([self objectFrom:dataBody], nil);
+            return;
+        }
+        if (done) done(nil, message.length && ![message isEqualToString:@"(null)"] ? message : @"ZEGO 取签失败");
+    } failed:^(NSString *error) {
+        if (done) done(nil, @"ZEGO 取签失败");
+    }];
+}
+
+- (void)waitUntilMansionReady:(int)mansionRoomId timeout:(BOOL)timeout done:(void (^)(BOOL, NSString * _Nullable))done {
+    NSInteger generation = ++self.waitGeneration;
+    [self pollMansionRoom:mansionRoomId generation:generation attempt:0 timeout:timeout done:done];
+}
+
+- (void)pollMansionRoom:(int)mansionRoomId generation:(NSInteger)generation attempt:(int)attempt timeout:(BOOL)timeout done:(void (^)(BOOL, NSString * _Nullable))done {
+    if (generation != self.waitGeneration) {
+        return;
+    }
+    if (timeout && attempt > 40) {
+        done(NO, @"等待接通超时");
+        return;
+    }
+    [self queryMansionRoomState:mansionRoomId done:^(NSDictionary *state) {
+        if (generation != self.waitGeneration) {
+            return;
+        }
+        NSString *phase = [NSString stringWithFormat:@"%@", state[@"state"] ?: @""];
+        NSLog(@"mansion rtc state room=%d state=%@", mansionRoomId, phase);
+        if ([phase isEqualToString:@"ready"]) {
+            done(YES, nil);
+            return;
+        }
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [self pollMansionRoom:mansionRoomId generation:generation attempt:attempt + 1 timeout:timeout done:done];
+        });
+    }];
+}
+
 - (void)cancelWait {
     self.waitGeneration += 1;
 }

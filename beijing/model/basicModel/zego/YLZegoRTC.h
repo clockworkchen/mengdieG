@@ -21,9 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
       remoteView:(UIView * _Nullable)remoteView
          success:(void (^)(void))success
             fail:(void (^)(NSString *message))fail;
-- (void)joinMansionRoom:(int)roomId
+- (void)joinMansionRoom:(int)mansionRoomId
                 isVideo:(BOOL)isVideo
               localView:(UIView * _Nullable)localView
+            waitForever:(BOOL)waitForever
                 success:(void (^)(void))success
                    fail:(void (^)(NSString *message))fail;
 - (void)attachRemoteView:(UIView *)remoteView;
