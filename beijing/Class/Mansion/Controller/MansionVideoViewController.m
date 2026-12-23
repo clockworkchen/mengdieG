@@ -710,16 +710,12 @@
 - (void)deleteButtonClick:(int)index {
     [self.view endEditing:YES];
     [self hideEmojiView];
+    // 弹框期间主播可能掉线，槽位 userId 会清零，先取好；1234/1333 对应第一/第二个位置
+    int anchorId = index == 1234 ? (int)self.firstAnchorVideoView.userId : index == 1333 ? (int)self.secondAnchorVideoView.userId : 0;
+    if (anchorId <= 0) return;
     [LXTAlertView alertViewDefaultWithTitle:@"温馨提示" message:@"确定将这个主播踢出聊天房间？" sureHandle:^{
-        if (index == 1234) {
-            // 踢掉第一个位置的主播
-            [self onwerHangupAnchorWithAnchor:(int)self.firstAnchorVideoView.userId];
-            [self sendkickUserMessageWithAnchorId:(int)self.firstAnchorVideoView.userId];
-        } else if (index == 1333) {
-            // 踢掉第二个位置的主播
-            [self onwerHangupAnchorWithAnchor:(int)self.secondAnchorVideoView.userId];
-            [self sendkickUserMessageWithAnchorId:(int)self.secondAnchorVideoView.userId];
-        }
+        [self onwerHangupAnchorWithAnchor:anchorId];
+        [self sendkickUserMessageWithAnchorId:anchorId];
     }];
 }
 
@@ -1458,7 +1454,7 @@
         }
     }
     if (self.isHouseOwner) {
-        [self onwerHangupAnchorWithAnchor:(int)uid];
+        // 这里不挂断：短暂断网也会走到这，真正离开由主播端挂断或服务端 40 秒宽限后结算；踢人已在 deleteButtonClick 挂断
         if(self.anchors.count == 0 && self.matchTimer){
             dispatch_source_cancel(self.matchTimer);
             self.matchTimer = nil;
@@ -1467,6 +1463,7 @@
     if (uid == self.firstAnchorVideoView.userId) {
         self.firstAnchorVideoView.videoImageV.image = nil;
         self.firstAnchorVideoView.videoBG.hidden = YES;
+        self.firstAnchorVideoView.userId = 0; // 否则重进时命中旧槽位，画面一直隐藏
         self.firstAnchorVideoView.voiceBtn.selected = NO;
         self.firstNameLabel.text = @"";
         self.firstTimeLabel.text = @"";
@@ -1474,6 +1471,7 @@
     } else if (uid == self.secondAnchorVideoView.userId) {
         self.secondAnchorVideoView.videoImageV.image = nil;
         self.secondAnchorVideoView.videoBG.hidden = YES;
+        self.secondAnchorVideoView.userId = 0;
         self.secondAnchorVideoView.voiceBtn.selected = NO;
         self.secondNameLabel.text = @"";
         self.secondTimeLabel.text = @"";
