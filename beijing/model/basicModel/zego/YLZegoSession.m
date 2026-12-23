@@ -261,18 +261,23 @@
 
 // ponytail: 没用 paidSeconds，余额耗尽由服务端判定并推送；要做本地倒计时提醒时再取。
 - (void)syncClock:(int)roomId {
+    [self fetchElapsed:roomId done:^(NSInteger elapsed) {
+        NSTimeInterval base = [self now] - elapsed;
+        if (self.clockRoom == roomId && fabs(base - self.clockBase) >= 2) {
+            self.clockBase = base;
+        }
+    }];
+}
+
+- (void)fetchElapsed:(int)roomId done:(void (^)(NSInteger elapsed))done {
     if (roomId <= 0) {
         return;
     }
     NSDictionary *param = @{@"userId": @([YLUserDefault userDefault].t_id), @"roomId": @(roomId)};
     [APIManager requestSilentWithChatPath:[self url:@"/app/getCallTiming.html"] Param:param done:^(NSDictionary *body) {
         id elapsed = [self statusOf:body] == 1 ? [self objectFrom:body][@"elapsedSeconds"] : nil;
-        if (![elapsed respondsToSelector:@selector(doubleValue)] || self.clockRoom != roomId) {
-            return;
-        }
-        NSTimeInterval base = [self now] - [elapsed doubleValue];
-        if (fabs(base - self.clockBase) >= 2) {
-            self.clockBase = base;
+        if ([elapsed respondsToSelector:@selector(integerValue)]) {
+            done([elapsed integerValue]);
         }
     }];
 }

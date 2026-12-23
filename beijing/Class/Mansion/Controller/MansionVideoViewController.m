@@ -277,6 +277,7 @@
         self.mansionRoomInfo = roomInfo;
         if ([roomInfo[@"anochorInfo"] isKindOfClass:[NSArray class]]) {
             self.anchors = [NSMutableArray arrayWithArray:roomInfo[@"anochorInfo"]];
+            [self syncAnchorTimes];
         }
         if (self.isHouseOwner == NO) {
             self.titleLabel.text = roomInfo[@"mansionRoomName"];
@@ -1031,6 +1032,9 @@
                     self.secondCount ++;
                     self.secondTimeLabel.text = [SLHelper getHHMMSSFromSS:[NSString stringWithFormat:@"%ld", (long)self.secondCount]];
                 }
+                if (timeCount%30 == 0) {
+                    [self syncAnchorTimes];
+                }
             } else {
                 NSInteger elapsed = [[YLZegoSession shared] elapsedForRoom:self.roomId];
                 if (self.selfVideoView == self.firstAnchorVideoView) {
@@ -1075,6 +1079,23 @@
         });
     });
     dispatch_resume(_matchTimer);
+}
+
+// 房主页：两位主播各按自己的房间计时校准，偏差不足 2 秒不动
+- (void)syncAnchorTimes {
+    if (!self.isHouseOwner) return;
+    for (NSDictionary *dic in self.anchors) {
+        int uid = [[NSString stringWithFormat:@"%@", dic[@"t_id"]] intValue];
+        int roomId = [[NSString stringWithFormat:@"%@", dic[@"roomId"]] intValue];
+        if (uid <= 0) continue;
+        [[YLZegoSession shared] fetchElapsed:roomId done:^(NSInteger elapsed) {
+            if (uid == self.firstAnchorVideoView.userId && !self.firstAnchorVideoView.videoBG.hidden) {
+                if (labs(elapsed - self.firstCount) >= 2) self.firstCount = elapsed;
+            } else if (uid == self.secondAnchorVideoView.userId && !self.secondAnchorVideoView.videoBG.hidden) {
+                if (labs(elapsed - self.secondCount) >= 2) self.secondCount = elapsed;
+            }
+        }];
+    }
 }
 
 - (void)requestVideoState {

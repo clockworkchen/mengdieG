@@ -35,6 +35,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)startClock:(int)roomId;
 /// 已通话秒数，不是当前计时的房间返回 -1
 - (NSInteger)elapsedForRoom:(int)roomId;
+/// 查服务端已计时秒数，房主也可查各主播的房间；失败不回调
+- (void)fetchElapsed:(int)roomId done:(void (^)(NSInteger elapsed))done;
 /// 按服务端计时校准，偏差不足 2 秒不动
 - (void)syncClock:(int)roomId;
 
