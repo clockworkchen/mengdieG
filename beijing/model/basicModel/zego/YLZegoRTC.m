@@ -110,24 +110,30 @@
 
 - (void)onRoomTokenWillExpire:(int)remainTimeInSecond roomID:(NSString *)roomID {
     NSLog(@"zego token will expire room=%@ remain=%d", roomID, remainTimeInSecond);
-    if (self.mansion && self.mansionRoomId > 0) {
-        [[YLZegoSession shared] fetchMansionRoomSign:self.mansionRoomId result:^(NSDictionary *sign, NSString *message) {
-            NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
-            if (token.length) {
-                [[ZegoExpressEngine sharedEngine] renewToken:token roomID:roomID];
-            }
-        }];
+    BOOL mansion = self.mansion && self.mansionRoomId > 0;
+    int roomId = mansion ? 0 : [YLZegoSession shared].activeRoomId;
+    if (mansion || roomId > 0) {
+        [self renewToken:roomID roomId:roomId mansionRoomId:mansion ? self.mansionRoomId : 0];
+    }
+}
+
+// ZEGO only notifies once, so retry every 3s until renewed or the room is left
+- (void)renewToken:(NSString *)rtcRoom roomId:(int)roomId mansionRoomId:(int)mansionRoomId {
+    if (!self.engineReady || ![rtcRoom isEqualToString:self.roomId]) {
         return;
     }
-    int roomId = [YLZegoSession shared].activeRoomId;
-    if (roomId <= 0) {
-        return;
-    }
-    [[YLZegoSession shared] fetchRoomSign:roomId done:^(NSDictionary *sign) {
-        NSString *token = [NSString stringWithFormat:@"%@", sign[@"rtcToken"] ?: @""];
-        if (token.length) {
-            [[ZegoExpressEngine sharedEngine] renewToken:token roomID:roomID];
+    [[YLZegoSession shared] fetchToken:roomId mansionRoomId:mansionRoomId done:^(NSString *token) {
+        if (!self.engineReady || ![rtcRoom isEqualToString:self.roomId]) {
+            return;
         }
+        if (token) {
+            [[ZegoExpressEngine sharedEngine] renewToken:token roomID:rtcRoom];
+            return;
+        }
+        NSLog(@"zego token renew failed room=%@, retry in 3s", rtcRoom);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [self renewToken:rtcRoom roomId:roomId mansionRoomId:mansionRoomId];
+        });
     }];
 }
 

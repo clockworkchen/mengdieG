@@ -3262,19 +3262,7 @@ page 页码
 #pragma mark ---- 用户或者主播挂断链接
 + (void)breakLinkRoomId:(int)roomId
 {
-    NSString *urlStr = [self getServiceIPUrl:breakLinkURL];
-    
-    [APIManager requestWithChatPath:urlStr
-                              Param:@{@"roomId":[NSNumber numberWithInt:roomId],@"userId":@([YLUserDefault userDefault].t_id)}
-                            success:^(id dataBody)
-     {
-         //-4：用户余额不足 -3：对方勿扰-2:你拨打的用户正忙,请稍后在拨 -1:对方不在线 1:已开始链接
-
-         if (code == OperationSuccess) {
-             
-         }
-     } failed:^(NSString *error) {
-     }];
+    [[YLZegoSession shared] submitHangup:roomId mansionRoomId:0 done:nil];
 }
 
 #pragma mark ---- 获取提现方式列表
@@ -5728,26 +5716,12 @@ page 页码
     
     [APIManager requestWithChatPath:urlStr Param:dic success:^(id dataBody) {
         NSLog(@"___视频轮询：%@", dataBody);
-        if (code == OperationSuccess) {
-            int m_object = [dataBody[@"m_object"] intValue];
-            bool isS = 0;
-            if (m_object == 1) {
-                isS = 1;
-            }
-            if (result) {
-                result(isS);
-            }
-        } else {
-            [SVProgressHUD showInfoWithStatus:[NSString stringWithFormat:@"%@",dataBody[@"m_strMessage"]]];
-            if (result) {
-                result(0);
-            }
+        // 回调 0 会挂断通话：只有服务端明确返回状态才回调，请求失败或服务重启时等下一次轮询
+        id state = dataBody[@"m_object"];
+        if (code == OperationSuccess && [state respondsToSelector:@selector(intValue)] && result) {
+            result([state intValue] == 1);
         }
-    } failed:^(NSString *error) {
-        if (result) {
-            result(0);
-        }
-    }];
+    } failed:nil];
 }
 
 + (void)getGuardSuccess:(void(^)(NSString *giftGold, NSString *giftId))success {
@@ -6305,41 +6279,23 @@ page 页码
 
 // 府邸房间挂断（小房间）
 + (void)breakMansionLinkWithMansionRoomId:(int)mansionRoomId roomId:(int)roomId breakUserId:(int)breakUserId result:(void(^)(void))result {
-    NSString *urlStr = [self getServiceIPUrl:breakMansionLink];
-    NSDictionary *param = @{@"userId":@([YLUserDefault userDefault].t_id),
-                            @"mansionRoomId":@(mansionRoomId),
-                            @"breakUserId":@(breakUserId),
-                            @"roomId":@(roomId)
-    };
-    [SVProgressHUD show];
-    [APIManager requestWithChatPath:urlStr Param:param success:^(id dataBody) {
-        [SVProgressHUD dismiss];
+    if (roomId <= 0) {
+        // roomId 0 means "close the whole mansion" in the hangup queue
+        if (result) result();
+        return;
+    }
+    if (result) [SVProgressHUD show];
+    [[YLZegoSession shared] submitHangup:roomId mansionRoomId:mansionRoomId done:^{
         if (result) {
+            [SVProgressHUD dismiss];
             result();
         }
-        if (code == OperationSuccess) {
-            
-        } else {
-            [SVProgressHUD showInfoWithStatus:[NSString stringWithFormat:@"%@",dataBody[@"m_strMessage"]]];
-        }
-    } failed:nil];
+    }];
 }
 
 //府邸房间挂断（大房间）
 + (void)closeMansionLinkWithMansionRoomId:(int)mansionRoomid {
-    NSString *urlStr = [self getServiceIPUrl:closeMansionLink];
-    NSDictionary *param = @{@"userId":@([YLUserDefault userDefault].t_id),
-                            @"mansionRoomId":@(mansionRoomid)
-    };
-    [SVProgressHUD show];
-    [APIManager requestWithChatPath:urlStr Param:param success:^(id dataBody) {
-        [SVProgressHUD dismiss];
-        if (code == OperationSuccess) {
-            
-        } else {
-            [SVProgressHUD showInfoWithStatus:[NSString stringWithFormat:@"%@",dataBody[@"m_strMessage"]]];
-        }
-    } failed:nil];
+    [[YLZegoSession shared] submitHangup:0 mansionRoomId:mansionRoomid done:nil];
 }
 
 // 获取府邸大房间的信息

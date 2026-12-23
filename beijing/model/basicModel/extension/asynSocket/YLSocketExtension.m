@@ -193,6 +193,7 @@
         self.connectNum = 0;
         NSLog(@"wss login ok");
         [[YLZegoSession shared] startCapabilityReports];
+        [[YLZegoSession shared] flushHangups];
         [self heartbeat];
         return;
     }

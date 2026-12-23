@@ -105,6 +105,23 @@ static AFHTTPSessionManager *_manager;
     }];
 }
 
++ (void)requestSilentWithChatPath:(NSString *)path Param:(NSDictionary *)param done:(void (^)(NSDictionary *body))done {
+    NSMutableDictionary *tokenDic = [NSMutableDictionary dictionaryWithDictionary:param];
+    tokenDic[@"tokenId"] = [NSString stringWithFormat:@"%d", [YLUserDefault userDefault].t_id];
+    NSString *t_token = [[NSUserDefaults standardUserDefaults] objectForKey:@"T_TOKEN"];
+    if (t_token.length > 0) {
+        tokenDic[@"t_token"] = t_token;
+    }
+    NSString *encryptStr = [RSA encryptString:[tokenDic JSONString] publicKey:RSAPublicKey];
+    [_manager POST:path parameters:@{@"param":encryptStr ?: @""} headers:nil progress:nil success:^(NSURLSessionDataTask * _Nonnull task, id  _Nullable responseObject) {
+        id body = responseObject ? [NSJSONSerialization JSONObjectWithData:responseObject options:0 error:nil] : nil;
+        done([body isKindOfClass:[NSDictionary class]] ? body : nil);
+    } failure:^(NSURLSessionDataTask * _Nullable task, NSError * _Nonnull error) {
+        NSLog(@"___silent error:%@ %@", path, error);
+        done(nil);
+    }];
+}
+
 + (void)requestGETWithChatPath:(NSString *)path Param:(NSDictionary *)param success:(void (^)(id dataBody))success failed:(void (^)(NSString *error))failed {
     NSMutableDictionary *tokenDic = [NSMutableDictionary dictionaryWithDictionary:param];
     NSString *t_token = [[NSUserDefaults standardUserDefaults] objectForKey:@"T_TOKEN"];

@@ -21,6 +21,9 @@ typedef void(^failed)(NSString *error);
 
 + (void)requestWithChatPath:(NSString *)path Param:(NSDictionary *)param success:(void (^)(id dataBody))success failed:(void (^)(NSString *error))failed;
 
+/// 后台请求：不弹任何提示；无论成败必回调一次（主线程），网络失败或响应不是对象时 body 为 nil
++ (void)requestSilentWithChatPath:(NSString *)path Param:(NSDictionary *)param done:(void (^)(NSDictionary *body))done;
+
 + (void)requestGETWithChatPath:(NSString *)path Param:(NSDictionary *)param success:(void (^)(id dataBody))success failed:(void (^)(NSString *error))failed;
 
 //举报

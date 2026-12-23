@@ -555,13 +555,16 @@ AgoraRtcEngineDelegate
 - (void)startGCDTimer {
     WEAKSELF
     __block NSInteger timeCount = 0;
+    [[YLZegoSession shared] startClock:(int)self.roomId];
     dispatch_queue_t queue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
     self.matchTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
     dispatch_source_set_timer(_matchTimer, dispatch_walltime(NULL, 0), 1.0 * NSEC_PER_SEC, 0);
     dispatch_source_set_event_handler(_matchTimer, ^{
         dispatch_async(dispatch_get_main_queue(), ^{
             timeCount++;
-            NSString *time = [NSString stringWithFormat:@"%lu",(unsigned long)timeCount];
+            // timeCount only drives polling and screenshots; the displayed time follows the calibrated clock
+            NSInteger elapsed = [[YLZegoSession shared] elapsedForRoom:self.roomId];
+            NSString *time = [NSString stringWithFormat:@"%ld", (long)(elapsed >= 0 ? elapsed : timeCount)];
             weakSelf.liveView.userMatchingLivingActionView.timeLb.text = [SLHelper getHHMMSSFromSS:time];
             
             [self pulpTimeCountDown];
@@ -569,6 +572,7 @@ AgoraRtcEngineDelegate
             //轮询
             if (timeCount > 1 && timeCount%30 == 0) {
                 [self requestVideoState];
+                [[YLZegoSession shared] syncClock:self.roomId];
             }
             
             //鉴黄截图

@@ -1013,6 +1013,9 @@
 - (void)startTimer {
     if (_matchTimer) return;
     __block NSInteger timeCount = 0;
+    if (!self.isHouseOwner) {
+        [[YLZegoSession shared] startClock:self.roomId];
+    }
     dispatch_queue_t queue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
     self.matchTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
     dispatch_source_set_timer(_matchTimer, dispatch_walltime(NULL, 0), 1.0 * NSEC_PER_SEC, 0);
@@ -1029,17 +1032,19 @@
                     self.secondTimeLabel.text = [SLHelper getHHMMSSFromSS:[NSString stringWithFormat:@"%ld", (long)self.secondCount]];
                 }
             } else {
+                NSInteger elapsed = [[YLZegoSession shared] elapsedForRoom:self.roomId];
                 if (self.selfVideoView == self.firstAnchorVideoView) {
-                    self.firstCount ++;
+                    self.firstCount = elapsed >= 0 ? elapsed : self.firstCount + 1;
                     self.firstTimeLabel.text = [SLHelper getHHMMSSFromSS:[NSString stringWithFormat:@"%ld", (long)self.firstCount]];
                 } else if (self.selfVideoView == self.secondAnchorVideoView) {
-                    self.secondCount ++;
+                    self.secondCount = elapsed >= 0 ? elapsed : self.secondCount + 1;
                     self.secondTimeLabel.text = [SLHelper getHHMMSSFromSS:[NSString stringWithFormat:@"%ld", (long)self.secondCount]];
                 }
                 
                 //轮询
                 if (timeCount > 1 && timeCount%30 == 0) {
                     [self requestVideoState];
+                    [[YLZegoSession shared] syncClock:self.roomId];
                 }
             }
             
