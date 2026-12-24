@@ -1454,7 +1454,7 @@
         }
     }
     if (self.isHouseOwner) {
-        // 这里不挂断：短暂断网也会走到这，真正离开由主播端挂断或服务端 40 秒宽限后结算；踢人已在 deleteButtonClick 挂断
+        // 这里不挂断：主播主动离开或断网约 90～100 秒后才会走到这，由主播端挂断或服务端核实 ZEGO 后结算；踢人已在 deleteButtonClick 挂断
         if(self.anchors.count == 0 && self.matchTimer){
             dispatch_source_cancel(self.matchTimer);
             self.matchTimer = nil;

@@ -1,5 +1,6 @@
 #import "YLZegoRTC.h"
 #import "YLZegoSession.h"
+#import <SVProgressHUD.h>
 #import <TargetConditionals.h>
 #import <ZegoExpressEngine/ZegoExpressEngine.h>
 
@@ -289,6 +290,21 @@
     self.mansionRoomId = 0;
     [self.streamByUser removeAllObjects];
     [self.viewByUser removeAllObjects];
+}
+
+// 只提示不挂断：SDK 会自动重连，久断由服务端结算、页面轮询退出
+- (void)onRoomStateChanged:(ZegoRoomStateChangedReason)reason errorCode:(int)errorCode extendedData:(NSDictionary *)extendedData roomID:(NSString *)roomID {
+    NSLog(@"zego room state room=%@ reason=%lu code=%d", roomID, (unsigned long)reason, errorCode);
+    if (![roomID isEqualToString:self.roomId]) {
+        return;
+    }
+    if (reason == ZegoRoomStateChangedReasonReconnecting) {
+        [SVProgressHUD showInfoWithStatus:@"网络已断开，正在重连…"];
+    } else if (reason == ZegoRoomStateChangedReasonReconnected) {
+        [SVProgressHUD showSuccessWithStatus:@"网络已恢复"];
+    } else if (reason == ZegoRoomStateChangedReasonReconnectFailed || reason == ZegoRoomStateChangedReasonKickOut) {
+        [SVProgressHUD showInfoWithStatus:@"通话连接已断开"];
+    }
 }
 
 - (void)onRoomStreamUpdate:(ZegoUpdateType)updateType streamList:(NSArray<ZegoStream *> *)streamList extendedData:(NSDictionary *)extendedData roomID:(NSString *)roomID {
