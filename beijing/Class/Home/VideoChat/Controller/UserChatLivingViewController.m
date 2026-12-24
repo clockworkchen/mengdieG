@@ -922,9 +922,10 @@ AgoraRtcEngineDelegate
     }
     
     for (UIView *view in self.view.subviews) {
-        [view removeFromSuperview];
+        //余额不足弹窗可能在接通前就已弹出，未关闭则保留
+        if (view != _suffiView) [view removeFromSuperview];
     }
-    
+
     [[YLAudioPlay shareInstance] callEndPlay];
     [[YLAudioPlay shareInstance] stopDisplayLink];
     
@@ -945,9 +946,10 @@ AgoraRtcEngineDelegate
     _player.clearsAfterStop = YES;
     _player.userInteractionEnabled = NO;
     [self.view addSubview:_player];
-    
+    if (_suffiView.superview == self.view) [self.view bringSubviewToFront:_suffiView];
+
     self.parser = [[SVGAParser alloc] init];
-    
+
     //主播的数据
     UserMatchingAnchorModel *model = [[UserMatchingAnchorModel alloc] init];
     model.t_id = _personalHandle.t_idcard;
