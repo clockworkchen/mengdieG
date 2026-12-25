@@ -518,7 +518,7 @@
     NSString *urlStr = [self getServiceIPUrl:sendPhoneVerificationCodeURL];
     
     [SVProgressHUD showWithStatus:@"正在发送验证码..."];
-    [APIManager requestWithChatPath:urlStr Param:@{@"phone":phone,@"resType":[NSNumber numberWithInt:resType],@"verifyCode":verifyCode} success:^(id dataBody) {
+    [APIManager requestWithChatPath:urlStr Param:@{@"phone":phone,@"resType":[NSNumber numberWithInt:resType],@"verifyCode":verifyCode,@"deviceNumber":[UIDevice currentDevice].identifierForVendor.UUIDString ?: @""} success:^(id dataBody) {
         [SVProgressHUD dismiss];
 
         if (code == OperationSuccess) {
