@@ -429,11 +429,20 @@
                 [self mansionNewSocket:dic type:MansionChatTypeVoice];
             } else if (mid == 30024) {
                 // 1V2房间语音通知连线  视频挂断
+                [self forgetMansionCall:dic];
                 [[NSNotificationCenter defaultCenter] postNotificationName:@"MASIONVIDEOHANGUP" object:nil];
             } else if (mid == 30025) {
                 // V2房间语音通知连线   语音挂断
+                [self forgetMansionCall:dic];
                 [[NSNotificationCenter defaultCenter] postNotificationName:@"MASIONVOICEHANGUP" object:nil];
             }
+}
+
+// 来电已取消：回前台时 judgeToIsOnVideo 不再弹出。只处理缓存中的同一房间，避免误清新来电
+- (void)forgetMansionCall:(NSDictionary *)dic {
+    if ([dic[@"roomId"] intValue] == [[YLUserDefault userDefault].socketdic[@"roomId"] intValue]) {
+        [YLUserDefault saveAppOnBack:NO roomId:-1 socketOnLine:NO];
+    }
 }
 
 - (void)mansionNewSocket:(NSDictionary *)dic type:(MansionChatType)type {

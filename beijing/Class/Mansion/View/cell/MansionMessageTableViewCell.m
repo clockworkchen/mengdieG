@@ -143,10 +143,13 @@
 }
 
 - (void)textMessage:(MansionMessageModel *)messageModel {
-    NSString *content = [NSString stringWithFormat:@"%@:%@", messageModel.nickName, messageModel.contentText];
-    contentLabel.textColor = contentColor;
+    BOOL isNotice = messageModel.nickName == nil; //系统提示，没有发送者
+    NSString *content = isNotice ? messageModel.contentText : [NSString stringWithFormat:@"%@:%@", messageModel.nickName, messageModel.contentText];
+    contentLabel.textColor = isNotice ? kickColor : contentColor;
     NSMutableAttributedString *attributedStr = [[NSMutableAttributedString alloc] initWithAttributedString:[self formatMessageString:content]];
-    [attributedStr addAttribute:NSForegroundColorAttributeName value:nameColor range:NSMakeRange(0, messageModel.nickName.length+1)];
+    if (!isNotice) {
+        [attributedStr addAttribute:NSForegroundColorAttributeName value:nameColor range:NSMakeRange(0, messageModel.nickName.length+1)];
+    }
     contentLabel.attributedText = attributedStr;
     
     giftImageView.hidden = YES;

@@ -41,6 +41,7 @@
 @property (nonatomic, assign) BOOL chatGroupStarted;
 @property (nonatomic, assign) BOOL mansionWatching;
 @property (nonatomic, assign) BOOL leavingRoom;
+@property (nonatomic, assign) BOOL warningShown; //警示语每次进房只显示一次
 
 @property (nonatomic, strong) UIView *showBgView;
 
@@ -275,6 +276,12 @@
     // 获取大房间里面的具体人详情
     [YLNetworkInterface getMansionHouseVideoInfoWithMansionRoomId:_mansionRoomId success:^(NSDictionary *roomInfo) {
         self.mansionRoomInfo = roomInfo;
+        NSString *warning = roomInfo[@"warning"];
+        if (!self.warningShown && [warning isKindOfClass:[NSString class]] && warning.length > 0) {
+            self.warningShown = YES;
+            // 不带 nickName 即系统提示
+            [self refreshMessageWithParam:@{@"messageType":@(MansionMessageTypeText), @"contentText":warning}];
+        }
         if ([roomInfo[@"anochorInfo"] isKindOfClass:[NSArray class]]) {
             self.anchors = [NSMutableArray arrayWithArray:roomInfo[@"anochorInfo"]];
             [self syncAnchorTimes];
@@ -1176,6 +1183,10 @@
         [self initVoiceVideoView];
     }
     [self startChatGroupIfNeeded];
+    if (self.isHouseOwner) {
+        // 房主要等主播接通才入 RTC 房，先拉一次房间信息以显示警示语
+        [self requestMansionRoomInfo];
+    }
     [self enterMansionZegoRoom];
     [self watchMansionState];
 }
