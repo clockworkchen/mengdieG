@@ -35,6 +35,7 @@ NSNotificationName const YLZegoIMDidReceiveMessageNotification = @"YLZegoIMDidRe
 - (YLZegoIMMessage *)wrap:(ZIMMessage *)message {
     YLZegoIMMessage *item = [YLZegoIMMessage new];
     item.outgoing = message.direction == ZIMMessageDirectionSend;
+    item.messageID = message.messageID;
     item.timestamp = [NSDate dateWithTimeIntervalSince1970:message.timestamp / 1000.0];
     if ([message isKindOfClass:[ZIMTextMessage class]]) {
         item.text = ((ZIMTextMessage *)message).message;

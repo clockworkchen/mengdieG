@@ -77,6 +77,7 @@
 @property (nonatomic, strong) godnessInfoHandle *infoHandle;
 @property (nonatomic, strong) UITableView *zegoTable;
 @property (nonatomic, strong) NSMutableArray<YLZegoIMMessage *> *zegoMessages;
+@property (nonatomic, assign) long long reportedID;
 
 @end
 
@@ -117,6 +118,33 @@
     [[NewMessageAlertView shareView] stopAnimation];
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self reportRead];
+}
+
+// 告诉客服看到了哪一条。页面在前台才算看到；没报成功的，下次来消息或回到页面时再报
+- (void)reportRead {
+    if (!self.isViewLoaded || !self.view.window || self.navigationController.topViewController != self
+        || [UIApplication sharedApplication].applicationState != UIApplicationStateActive) {
+        return;
+    }
+    YLZegoIMMessage *last = nil;
+    for (YLZegoIMMessage *item in self.zegoMessages) {
+        if (!item.outgoing && item.messageID > 0 && (!last || [item.timestamp compare:last.timestamp] != NSOrderedAscending)) {
+            last = item;
+        }
+    }
+    if (!last || last.messageID == self.reportedID) {
+        return;
+    }
+    long long messageID = last.messageID;
+    __weak typeof(self) weakSelf = self;
+    [YLNetworkInterface deskReadWithServiceId:self.otherUserId messageId:messageID success:^{
+        weakSelf.reportedID = messageID;
+    }];
+}
+
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     
@@ -128,6 +156,7 @@
 #pragma mark - not
 - (void)addNotification {
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChangeFrame:) name:UIKeyboardWillChangeFrameNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reportRead) name:UIApplicationDidBecomeActiveNotification object:nil];
 }
 
 - (void)keyboardWillChangeFrame:(NSNotification *)notification{
@@ -538,6 +567,7 @@
     [[YLZegoIM shared] historyWithPeerUserId:self.otherUserId done:^(NSArray<YLZegoIMMessage *> *messages) {
         self.zegoMessages = [messages mutableCopy];
         [self.zegoTable reloadData];
+        [self reportRead];
         [self scrollZegoTableToBottom];
     }];
     return;
@@ -931,6 +961,7 @@
         return;
     }
     [self.zegoMessages addObject:note.object];
+    [self reportRead];
     [self.zegoTable reloadData];
     [self scrollZegoTableToBottom];
     [[YLZegoIM shared] clearUnreadWithPeerUserId:self.otherUserId];

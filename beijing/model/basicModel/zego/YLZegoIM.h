@@ -5,6 +5,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface YLZegoIMMessage : NSObject
 @property (nonatomic, copy) NSString *text;
 @property (nonatomic, assign) BOOL outgoing;
+@property (nonatomic, assign) long long messageID;
 @property (nonatomic, strong) NSDate *timestamp;
 @end
 

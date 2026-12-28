@@ -611,6 +611,9 @@ typedef void (^JsonWechatBackBlock)(NSString *nickname,NSString *headimgurl,NSSt
 //谁看过我
 + (void)getCoverBrowseListWithUserId:(NSString *)userId page:(NSInteger)page Success:(void (^)(NSArray *dataArray, NSString *totelNum))success fail:(void (^)(void))fail;
 
+//上报客服消息看到了哪一条
++ (void)deskReadWithServiceId:(NSInteger)serviceId messageId:(long long)messageId success:(void (^)(void))success;
+
 //lsl update start
 //获取别人的资料数据
 + (void)getUserInfoByIdUser:(NSInteger)userId block:(JSONPersonalCenterHandleBlock)block;

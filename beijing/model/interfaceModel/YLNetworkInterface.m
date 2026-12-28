@@ -438,6 +438,7 @@
 #define getCoverBrowseList   @"/app/getCoverBrowseList.html"
 // 语音通话页面 获取用户头像和昵称
 #define getUserInfoById      @"/app/getUserInfoById.html"
+#define deskRead             @"/app/deskRead.html"
 #define getSelectCharAnother @"/app/getSelectCharAnother.html"
 
 #define getVIPUserInfo       @"/app/getVIPUserInfo.html"
@@ -5297,6 +5298,16 @@ page 页码
         if (fail) {
             fail();
         }
+    }];
+}
+
++ (void)deskReadWithServiceId:(NSInteger)serviceId messageId:(long long)messageId success:(void (^)(void))success {
+    NSDictionary *dic = @{@"serviceId": @(serviceId), @"messageId": [NSString stringWithFormat:@"%lld", messageId]};
+    [APIManager requestWithChatPath:[self getServiceIPUrl:deskRead] Param:dic success:^(id dataBody) {
+        if ([[NSString stringWithFormat:@"%@", dataBody[@"m_istatus"]] intValue] == 1) {
+            success();
+        }
+    } failed:^(NSString *error) {
     }];
 }
 
