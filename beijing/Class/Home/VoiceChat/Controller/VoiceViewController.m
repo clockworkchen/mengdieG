@@ -39,7 +39,8 @@
 <
 VoiceActionViewDelegate,
 SVGAPlayerDelegate,
-AgoraRtcEngineDelegate
+AgoraRtcEngineDelegate,
+YLZegoRTCDelegate
 >
 
 @property (nonatomic, strong) UIImageView *bgImageView;
@@ -149,6 +150,7 @@ AgoraRtcEngineDelegate
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     
     [[VoiceManager shareManager] receiveHangupMessage];
+    [self leaveVoiceMedia];
     [self dismissViewControllerAnimated:YES completion:nil];
     
 }
@@ -264,11 +266,7 @@ AgoraRtcEngineDelegate
                 [LXTAlertView videoVIPAlert];
             } else {
                 [[VoiceManager shareManager] hangupVoiceWithOtherId:self.otherId];
-                if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
-                    [[YLZegoRTC shared] leaveRoom];
-                } else {
-                    [[AgoraManager shareManager] leaveChannel];
-                }
+                [self leaveVoiceMedia];
                 [self dismissViewControllerAnimated:YES completion:nil];
             }
         }
@@ -487,11 +485,7 @@ AgoraRtcEngineDelegate
         [[NSNotificationCenter defaultCenter] removeObserver:self];
         
         [[VoiceManager shareManager] hangupVoiceWithOtherId:self.otherId];
-        if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
-            [[YLZegoRTC shared] leaveRoom];
-        } else {
-            [[AgoraManager shareManager] leaveChannel];
-        }
+        [self leaveVoiceMedia];
         [self dismissViewControllerAnimated:YES completion:nil];
     }];
     
@@ -682,16 +676,55 @@ AgoraRtcEngineDelegate
     return _voiceActionView;
 }
 
+- (void)leaveVoiceMedia {
+    if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        if ([YLZegoRTC shared].delegate == (id<YLZegoRTCDelegate>)self) {
+            [YLZegoRTC shared].delegate = nil;
+        }
+        [[YLZegoRTC shared] leaveRoom];
+    } else {
+        [[AgoraManager shareManager] leaveChannel];
+    }
+}
+
+// Zego 进房成功或对端流到达后，切到接通界面并开始计时。Agora 仍走 didJoinedOfUid。
+- (void)handleVoiceConnected {
+    if (self.voiceType == VoiceTypeConnect) {
+        return;
+    }
+    if (_matchTimer) {
+        dispatch_source_cancel(_matchTimer);
+        _matchTimer = nil;
+    }
+    [[YLAudioPlay shareInstance] callEndPlay];
+    [[YLAudioPlay shareInstance] stopDisplayLink];
+
+    self.voiceType = VoiceTypeConnect;
+    [self changedVoiceType];
+    [self startTimer];
+
+    NSString *isRecording = [[NSUserDefaults standardUserDefaults] objectForKey:@"SOUNDRECORDINGSWITCH"];
+    if ([isRecording isEqualToString:@"1"] && ![[YLZegoSession shared] roomUsesZego:self.roomId]) {
+        self.beginTime = [NSString stringWithFormat:@"%ld", (long)[[NSDate date] timeIntervalSince1970]];
+        self.recordingPath = [CacheManager recorderPathWithFileName:self.beginTime];
+        [[AgoraManager shareManager].rtcEngineKit startAudioRecording:self.recordingPath quality:AgoraAudioRecordingQualityMedium];
+    }
+
+    _voiceActionView.hidden = NO;
+}
+
 #pragma mark - agora
 - (void)joinChannelIsCallOther:(BOOL)isCallOther {
     if ([[YLZegoSession shared] roomUsesZego:_roomId]) {
         int peerId = (int)_otherId;
         __weak typeof(self) weakSelf = self;
+        [YLZegoRTC shared].delegate = self;
         [[YLZegoRTC shared] joinRoom:_roomId peerId:peerId isVideo:NO localView:nil remoteView:nil success:^{
             [[YLZegoRTC shared] setSpeaker:YES];
+            [weakSelf handleVoiceConnected];
         } fail:^(NSString *message) {
             [SVProgressHUD showInfoWithStatus:message];
-            [[YLZegoRTC shared] leaveRoom];
+            [weakSelf leaveVoiceMedia];
             [weakSelf dismissViewControllerAnimated:YES completion:nil];
         }];
         return;
@@ -705,11 +738,7 @@ AgoraRtcEngineDelegate
         }
         } fail:^{
             [SVProgressHUD showInfoWithStatus:@"登录房间失败"];
-            if ([[YLZegoSession shared] roomUsesZego:self.roomId]) {
-                [[YLZegoRTC shared] leaveRoom];
-            } else {
-                [[AgoraManager shareManager] leaveChannel];
-            }
+            [self leaveVoiceMedia];
             [self dismissViewControllerAnimated:YES completion:nil];
         }];
 }
@@ -725,26 +754,7 @@ AgoraRtcEngineDelegate
     [engine setDefaultAudioRouteToSpeakerphone:NO];
     [engine setEnableSpeakerphone:NO];
     [engine stopAudioMixing];
-    
-    if (_matchTimer) {
-        dispatch_source_cancel(_matchTimer);
-    }
-    [[YLAudioPlay shareInstance] callEndPlay];
-    [[YLAudioPlay shareInstance] stopDisplayLink];
-    
-    self.voiceType = VoiceTypeConnect;
-    [self changedVoiceType];
-    [self startTimer];
-     
-    NSString *isRecording = [[NSUserDefaults standardUserDefaults] objectForKey:@"SOUNDRECORDINGSWITCH"];
-    if ([isRecording isEqualToString:@"1"]) {
-        //是否开启录音  由后台控制
-        self.beginTime = [NSString stringWithFormat:@"%ld", (long)[[NSDate date] timeIntervalSince1970]];
-        self.recordingPath = [CacheManager recorderPathWithFileName:self.beginTime];
-        [[AgoraManager shareManager].rtcEngineKit startAudioRecording:self.recordingPath quality:AgoraAudioRecordingQualityMedium];
-    }
-    
-    _voiceActionView.hidden = NO;
+    [self handleVoiceConnected];
 }
 
 - (void)rtcEngine:(AgoraRtcEngineKit * _Nonnull)engine didOfflineOfUid:(NSUInteger)uid reason:(AgoraUserOfflineReason)reason {
@@ -752,6 +762,25 @@ AgoraRtcEngineDelegate
         [SVProgressHUD showInfoWithStatus:@"对方已挂断"];
         [self hangupVoice];
     }
+}
+
+- (void)zegoRemoteUserJoined:(NSString *)userId {
+    if (userId.intValue == [YLUserDefault userDefault].t_id) {
+        return;
+    }
+    [self handleVoiceConnected];
+}
+
+- (void)zegoRemoteUserLeft:(NSString *)userId {
+    if (userId.intValue != (int)self.otherId) {
+        return;
+    }
+    [SVProgressHUD showInfoWithStatus:@"对方已挂断"];
+    [self hangupVoice];
+}
+
+- (void)zegoCallFailed:(NSString *)message {
+    [SVProgressHUD showInfoWithStatus:message];
 }
 
 - (void)rtcEngine:(AgoraRtcEngineKit *)engine didAudioRouteChanged:(AgoraAudioOutputRouting)routing {
